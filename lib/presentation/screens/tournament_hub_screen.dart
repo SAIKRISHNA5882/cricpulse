@@ -88,7 +88,24 @@ class TournamentHubScreen extends ConsumerWidget {
                         ),
                       ),
                       if (tournament.shareCode.isNotEmpty)
-                        Chip(label: Text('CODE: ${tournament.shareCode}')),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: CricColors.pitchGreen.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: CricColors.pitchGreen.withValues(alpha: 0.5),
+                            ),
+                          ),
+                          child: Text(
+                            'CODE: ${tournament.shareCode}',
+                            style: const TextStyle(
+                              color: CricColors.pitchGreen,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),

@@ -13,12 +13,12 @@ import 'cricket_repository.dart';
 /// via `SharedPreferences`. Avoids legacy `sql.js` / external WASM requirements
 /// so Flutter Web works offline immediately with zero console errors.
 class WebLocalBackend implements CricketRepository {
-  static const _keyTeams = 'cricpulse_v1_teams';
-  static const _keyTournaments = 'cricpulse_v1_tournaments';
-  static const _keyMatches = 'cricpulse_v1_matches';
-  static const _keyInnings = 'cricpulse_v1_innings';
-  static const _keyBalls = 'cricpulse_v1_balls';
-  static const _keyPendingOutbox = 'cricpulse_v1_pending_outbox';
+  static const _keyTeams = 'cricpulse_v2_teams';
+  static const _keyTournaments = 'cricpulse_v2_tournaments';
+  static const _keyMatches = 'cricpulse_v2_matches';
+  static const _keyInnings = 'cricpulse_v2_innings';
+  static const _keyBalls = 'cricpulse_v2_balls';
+  static const _keyPendingOutbox = 'cricpulse_v2_pending_outbox';
 
   final _liveEvents = StreamController<BallEvent>.broadcast();
   final _pendingCountCtrl = StreamController<int>.broadcast();

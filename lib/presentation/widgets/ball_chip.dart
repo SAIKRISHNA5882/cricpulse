@@ -38,8 +38,7 @@ class BallChip extends StatelessWidget {
 
     return Container(
       constraints: BoxConstraints(minWidth: size, minHeight: size),
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(size / 2),
@@ -47,13 +46,19 @@ class BallChip extends StatelessWidget {
             ? Border.all(color: CricColors.freeHitViolet, width: 2)
             : null,
       ),
-      child: Text(
-        token,
-        style: TextStyle(
-          color: fg,
-          fontSize: token.length > 2 ? 10 : 12,
-          fontWeight: FontWeight.w800,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            token,
+            style: TextStyle(
+              color: fg,
+              fontSize: token.length > 2 ? 10 : 12,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
       ),
     );
   }

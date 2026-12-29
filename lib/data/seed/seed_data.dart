@@ -401,8 +401,8 @@ class SeedData {
       ],
     );
 
-    // Fix live match target to match actual inn1 total + 1 (74)
-    final updatedLiveMatch = liveMatch.copyWith(targetRuns: 74);
+    // Fix live match target to match actual inn1 total + 1 (71)
+    final updatedLiveMatch = liveMatch.copyWith(targetRuns: 71);
 
     return CricPulseDataBundle(
       teams: teams,

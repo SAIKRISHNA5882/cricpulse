@@ -252,7 +252,10 @@ class MatchCenterScreen extends ConsumerWidget {
                             ...activeSnap.activeEvents.reversed.map((e) => Card(
                                   margin: const EdgeInsets.only(bottom: 8),
                                   child: ListTile(
-                                    leading: BallChip(event: e, size: 36),
+                                    leading: SizedBox(
+                                      width: 48,
+                                      child: Center(child: BallChip(event: e, size: 34)),
+                                    ),
                                     title: Text(
                                       e.commentary.isNotEmpty ? e.commentary : e.shortToken,
                                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
