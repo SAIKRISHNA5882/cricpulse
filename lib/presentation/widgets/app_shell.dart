@@ -1,0 +1,124 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../core/theme/app_theme.dart';
+import '../providers/app_providers.dart';
+import 'sync_status_badge.dart';
+
+/// Responsive shell adapting smoothly between desktop/tablet web & mobile.
+class AppShell extends ConsumerWidget {
+  const AppShell({
+    super.key,
+    required this.title,
+    required this.body,
+    this.actions = const [],
+    this.floatingActionButton,
+    this.showBack = false,
+    this.maxWidth = 1220,
+  });
+
+  final String title;
+  final Widget body;
+  final List<Widget> actions;
+  final Widget? floatingActionButton;
+  final bool showBack;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final width = MediaQuery.sizeOf(context).width;
+    final isWide = width >= 860;
+    final themeMode = ref.watch(themeModeProvider);
+    final auth = ref.watch(authProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: showBack
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/');
+                  }
+                },
+              )
+            : null,
+        title: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => context.go('/'),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [CricColors.pitchGreen, CricColors.electricSky],
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.sports_cricket_rounded, size: 18, color: Colors.white),
+              ),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  title,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          if (isWide) ...[
+            TextButton.icon(
+              onPressed: () => context.go('/'),
+              icon: const Icon(Icons.live_tv_rounded, size: 16),
+              label: const Text('Match Center'),
+            ),
+            TextButton.icon(
+              onPressed: () => context.go('/quick-match'),
+              icon: const Icon(Icons.flash_on_rounded, size: 16),
+              label: const Text('Quick Match'),
+            ),
+            TextButton.icon(
+              onPressed: () => context.go('/tournament/new'),
+              icon: const Icon(Icons.emoji_events_rounded, size: 16),
+              label: const Text('New Tournament'),
+            ),
+          ],
+          const SizedBox(width: 6),
+          SyncStatusBadge(compact: !isWide),
+          IconButton(
+            tooltip: themeMode == ThemeMode.dark ? 'Daylight Outdoor Mode' : 'Stadium Dark Mode',
+            icon: Icon(
+              themeMode == ThemeMode.dark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+            ),
+            onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
+          ),
+          if (isWide)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: TextButton.icon(
+                onPressed: () => context.push('/auth'),
+                icon: const Icon(Icons.person_outline_rounded, size: 16),
+                label: Text(auth.displayName),
+              ),
+            ),
+          ...actions,
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: body,
+        ),
+      ),
+      floatingActionButton: floatingActionButton,
+    );
+  }
+}

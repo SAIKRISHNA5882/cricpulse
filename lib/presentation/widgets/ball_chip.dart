@@ -1,0 +1,60 @@
+import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
+import '../../domain/models/ball_event.dart';
+
+class BallChip extends StatelessWidget {
+  const BallChip({super.key, required this.event, this.size = 32});
+
+  final BallEvent event;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final token = event.shortToken;
+    Color bg;
+    Color fg = Colors.white;
+
+    if (event.wicketType.isDismissal) {
+      bg = CricColors.wicketRed;
+    } else if (event.runsOffBat == 6) {
+      bg = CricColors.amberBoundary;
+      fg = Colors.black;
+    } else if (event.runsOffBat == 4) {
+      bg = CricColors.electricSky;
+    } else if (event.extraType == ExtraType.wide ||
+        event.extraType == ExtraType.noBall ||
+        event.extraType == ExtraType.penalty) {
+      bg = CricColors.extraCyan;
+      fg = Colors.black;
+    } else if (event.runsOffBat > 0 ||
+        event.extraType == ExtraType.bye ||
+        event.extraType == ExtraType.legBye) {
+      bg = CricColors.pitchGreen;
+      fg = const Color(0xFF042F1E);
+    } else {
+      bg = Theme.of(context).colorScheme.surfaceContainerHighest;
+      fg = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.78);
+    }
+
+    return Container(
+      constraints: BoxConstraints(minWidth: size, minHeight: size),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(size / 2),
+        border: event.isFreeHit
+            ? Border.all(color: CricColors.freeHitViolet, width: 2)
+            : null,
+      ),
+      child: Text(
+        token,
+        style: TextStyle(
+          color: fg,
+          fontSize: token.length > 2 ? 10 : 12,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+}
