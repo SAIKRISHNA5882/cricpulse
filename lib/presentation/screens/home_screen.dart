@@ -38,6 +38,22 @@ class HomeScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (data.error != null) ...[
+              Card(
+                color: CricColors.wicketRed.withValues(alpha: 0.14),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    'Storage error: ${data.error}',
+                    style: const TextStyle(
+                      color: CricColors.wicketRed,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             _HeroActionBanner(
               liveCount: liveMatches.length,
               tournamentCount: data.tournaments.length,

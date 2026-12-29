@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,6 +10,7 @@ import '../../data/local/app_database.dart';
 import '../../data/remote/supabase_cricket_repository.dart';
 import '../../data/repositories/cricket_repository.dart';
 import '../../data/repositories/mock_local_backend.dart';
+import '../../data/repositories/web_local_backend.dart';
 import '../../data/sync/sync_engine.dart';
 import '../../domain/engines/commentary_generator.dart';
 import '../../domain/engines/fixture_generator.dart';
@@ -30,15 +32,26 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
   return db;
 });
 
+final webLocalBackendProvider = Provider<WebLocalBackend>((ref) {
+  return WebLocalBackend();
+});
+
 final cricketRepositoryProvider = Provider<CricketRepository>((ref) {
-  final db = ref.watch(appDatabaseProvider);
   if (AppConfig.isSupabaseActive) {
+    final db = ref.watch(appDatabaseProvider);
     return SupabaseCricketRepository(Supabase.instance.client, db);
   }
+  if (kIsWeb) {
+    return ref.watch(webLocalBackendProvider);
+  }
+  final db = ref.watch(appDatabaseProvider);
   return MockLocalBackend(db);
 });
 
-final syncEngineProvider = Provider<SyncEngine>((ref) {
+final syncEngineProvider = Provider<SyncEngine?>((ref) {
+  if (kIsWeb && !AppConfig.isSupabaseActive) {
+    return null;
+  }
   final db = ref.watch(appDatabaseProvider);
   final repo = ref.watch(cricketRepositoryProvider);
   final engine = SyncEngine(db: db, repository: repo);
@@ -48,6 +61,9 @@ final syncEngineProvider = Provider<SyncEngine>((ref) {
 });
 
 final pendingSyncCountProvider = StreamProvider<int>((ref) {
+  if (kIsWeb && !AppConfig.isSupabaseActive) {
+    return ref.watch(webLocalBackendProvider).watchPendingCount();
+  }
   return ref.watch(appDatabaseProvider).watchPendingOutboxCount();
 });
 
@@ -266,7 +282,7 @@ class AppDataState extends Equatable {
 
 class AppDataNotifier extends Notifier<AppDataState> {
   CricketRepository get _repo => ref.read(cricketRepositoryProvider);
-  SyncEngine get _sync => ref.read(syncEngineProvider);
+  SyncEngine? get _sync => ref.read(syncEngineProvider);
 
   @override
   AppDataState build() {
@@ -303,7 +319,13 @@ class AppDataNotifier extends Notifier<AppDataState> {
         error: 'Offline mode active — reconnect to sync outbox.',
       );
     }
-    final res = await _sync.flushOutbox();
+    final engine = _sync;
+    if (engine == null) {
+      final count = await ref.read(webLocalBackendProvider).flushLocalPending();
+      if (count > 0) await loadAll();
+      return SyncResult(syncedCount: count, failedCount: 0);
+    }
+    final res = await engine.flushOutbox();
     if (res.syncedCount > 0) {
       await loadAll();
     }
@@ -603,7 +625,12 @@ class AppDataNotifier extends Notifier<AppDataState> {
     );
 
     if (!state.offlineMode) {
-      await _sync.flushOutbox();
+      final engine = _sync;
+      if (engine != null) {
+        await engine.flushOutbox();
+      } else {
+        await ref.read(webLocalBackendProvider).flushLocalPending();
+      }
     }
   }
 

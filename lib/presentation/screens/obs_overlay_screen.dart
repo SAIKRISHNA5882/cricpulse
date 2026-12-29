@@ -24,9 +24,22 @@ class ObsOverlayScreen extends ConsumerWidget {
     final match = data.matchById(matchId);
 
     if (match == null) {
-      return const Scaffold(
-        backgroundColor: Colors.transparent,
-        body: Center(child: Text('Match not found for overlay.')),
+      return Scaffold(
+        backgroundColor: chromaKey ? const Color(0xFF00FF00) : Colors.transparent,
+        body: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xE60B1120),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: CricColors.wicketRed),
+            ),
+            child: const Text(
+              'Match not found for overlay.',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
       );
     }
 
