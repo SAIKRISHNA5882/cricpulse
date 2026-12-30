@@ -254,7 +254,7 @@ class SeedData {
       bowlingTeamId: t1.id,
       status: InningsStatus.inProgress,
       maxBalls: 30,
-      targetRuns: 73,
+      targetRuns: 71,
       openingStrikerId: t2.players[0].id,
       openingNonStrikerId: t2.players[1].id,
       openingBowlerId: t1.players[4].id,
