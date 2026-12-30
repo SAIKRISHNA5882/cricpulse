@@ -57,10 +57,13 @@ class _TournamentWizardScreenState
   // Step 2 fixtures
   final List<CricketMatch> _fixtures = [];
 
-  // Step 3 opening match + toss
+  // Step 3 opening match + toss + openers
   String? _firstMatchId;
   bool _tossWinnerIsA = true;
   TossDecision _tossDecision = TossDecision.bat;
+  String? _openingStrikerId;
+  String? _openingNonStrikerId;
+  String? _openingBowlerId;
   bool _saving = false;
 
   @override
@@ -356,6 +359,9 @@ class _TournamentWizardScreenState
       matchId: firstMatch.id,
       tossWinnerId: tossWinnerId,
       tossDecision: _tossDecision,
+      openingStrikerId: _openingStrikerId,
+      openingNonStrikerId: _openingNonStrikerId,
+      openingBowlerId: _openingBowlerId,
     );
 
     if (mounted) {
@@ -913,7 +919,12 @@ class _TournamentWizardScreenState
                       ),
                     ),
                     child: ListTile(
-                      onTap: () => setState(() => _firstMatchId = m.id),
+                      onTap: () => setState(() {
+                        _firstMatchId = m.id;
+                        _openingStrikerId = null;
+                        _openingNonStrikerId = null;
+                        _openingBowlerId = null;
+                      }),
                       leading: Icon(
                         isPicked
                             ? Icons.radio_button_checked_rounded
@@ -953,12 +964,22 @@ class _TournamentWizardScreenState
                       ChoiceChip(
                         label: Text(teamA.name),
                         selected: _tossWinnerIsA,
-                        onSelected: (_) => setState(() => _tossWinnerIsA = true),
+                        onSelected: (_) => setState(() {
+                          _tossWinnerIsA = true;
+                          _openingStrikerId = null;
+                          _openingNonStrikerId = null;
+                          _openingBowlerId = null;
+                        }),
                       ),
                       ChoiceChip(
                         label: Text(teamB.name),
                         selected: !_tossWinnerIsA,
-                        onSelected: (_) => setState(() => _tossWinnerIsA = false),
+                        onSelected: (_) => setState(() {
+                          _tossWinnerIsA = false;
+                          _openingStrikerId = null;
+                          _openingNonStrikerId = null;
+                          _openingBowlerId = null;
+                        }),
                       ),
                     ],
                   ),
@@ -971,18 +992,119 @@ class _TournamentWizardScreenState
                       ChoiceChip(
                         label: const Text('Batting First'),
                         selected: _tossDecision == TossDecision.bat,
-                        onSelected: (_) => setState(() => _tossDecision = TossDecision.bat),
+                        onSelected: (_) => setState(() {
+                          _tossDecision = TossDecision.bat;
+                          _openingStrikerId = null;
+                          _openingNonStrikerId = null;
+                          _openingBowlerId = null;
+                        }),
                       ),
                       ChoiceChip(
                         label: const Text('Bowling First'),
                         selected: _tossDecision == TossDecision.bowl,
-                        onSelected: (_) => setState(() => _tossDecision = TossDecision.bowl),
+                        onSelected: (_) => setState(() {
+                          _tossDecision = TossDecision.bowl;
+                          _openingStrikerId = null;
+                          _openingNonStrikerId = null;
+                          _openingBowlerId = null;
+                        }),
                       ),
                     ],
                   ),
                 ],
               ),
             ),
+          ),
+          const SizedBox(height: 14),
+          Builder(
+            builder: (context) {
+              final batTeam = (_tossWinnerIsA && _tossDecision == TossDecision.bat) ||
+                      (!_tossWinnerIsA && _tossDecision == TossDecision.bowl)
+                  ? teamA
+                  : teamB;
+              final bowlTeam = batTeam.id == teamA.id ? teamB : teamA;
+              final strikerId = batTeam.players.any((p) => p.id == _openingStrikerId)
+                  ? _openingStrikerId!
+                  : (batTeam.players.isNotEmpty ? batTeam.players.first.id : null);
+              final nonStrikerId = batTeam.players
+                      .any((p) => p.id == _openingNonStrikerId && p.id != strikerId)
+                  ? _openingNonStrikerId!
+                  : (batTeam.players.length > 1
+                      ? batTeam.players.firstWhere((p) => p.id != strikerId).id
+                      : strikerId);
+              final bowlerId = bowlTeam.players.any((p) => p.id == _openingBowlerId)
+                  ? _openingBowlerId!
+                  : (bowlTeam.players.isNotEmpty ? bowlTeam.players.first.id : null);
+
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Select Opening Players',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${batTeam.name} batting first · ${bowlTeam.name} bowling first',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      if (batTeam.players.isNotEmpty) ...[
+                        DropdownButtonFormField<String>(
+                          key: ValueKey('s-${batTeam.id}-$strikerId'),
+                          initialValue: strikerId,
+                          decoration: InputDecoration(
+                            labelText: '${batTeam.name} — Opening Batsman 1 (On Strike *)',
+                          ),
+                          items: batTeam.players
+                              .map((p) => DropdownMenuItem(value: p.id, child: Text(p.fullName)))
+                              .toList(),
+                          onChanged: (v) => setState(() {
+                            _openingStrikerId = v;
+                            if (_openingNonStrikerId == v && batTeam.players.length > 1) {
+                              _openingNonStrikerId =
+                                  batTeam.players.firstWhere((p) => p.id != v).id;
+                            }
+                          }),
+                        ),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          key: ValueKey('ns-${batTeam.id}-$nonStrikerId'),
+                          initialValue: nonStrikerId,
+                          decoration: InputDecoration(
+                            labelText: '${batTeam.name} — Opening Batsman 2 (Runner)',
+                          ),
+                          items: batTeam.players
+                              .where((p) => batTeam.players.length == 1 || p.id != strikerId)
+                              .map((p) => DropdownMenuItem(value: p.id, child: Text(p.fullName)))
+                              .toList(),
+                          onChanged: (v) => setState(() => _openingNonStrikerId = v),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      if (bowlTeam.players.isNotEmpty)
+                        DropdownButtonFormField<String>(
+                          key: ValueKey('bw-${bowlTeam.id}-$bowlerId'),
+                          initialValue: bowlerId,
+                          decoration: InputDecoration(
+                            labelText: '${bowlTeam.name} — Opening Bowler',
+                          ),
+                          items: bowlTeam.players
+                              .map((p) => DropdownMenuItem(value: p.id, child: Text(p.fullName)))
+                              .toList(),
+                          onChanged: (v) => setState(() => _openingBowlerId = v),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
         ],
         const SizedBox(height: 20),

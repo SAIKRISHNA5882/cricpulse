@@ -339,6 +339,9 @@ class AppDataNotifier extends Notifier<AppDataState> {
     required String venue,
     required String tossWinnerId,
     required TossDecision tossDecision,
+    String? openingStrikerId,
+    String? openingNonStrikerId,
+    String? openingBowlerId,
   }) async {
     final teams = [...state.teams];
     if (!teams.any((t) => t.id == teamA.id)) {
@@ -378,9 +381,12 @@ class AppDataNotifier extends Notifier<AppDataState> {
       battingTeamId: batTeam.id,
       bowlingTeamId: bowlTeam.id,
       maxBalls: rules.maxBallsPerInnings,
-      openingStrikerId: batTeam.players.isNotEmpty ? batTeam.players[0].id : null,
-      openingNonStrikerId: batTeam.players.length > 1 ? batTeam.players[1].id : null,
-      openingBowlerId: bowlTeam.players.isNotEmpty ? bowlTeam.players.last.id : null,
+      openingStrikerId: openingStrikerId ??
+          (batTeam.players.isNotEmpty ? batTeam.players[0].id : null),
+      openingNonStrikerId: openingNonStrikerId ??
+          (batTeam.players.length > 1 ? batTeam.players[1].id : null),
+      openingBowlerId: openingBowlerId ??
+          (bowlTeam.players.isNotEmpty ? bowlTeam.players.first.id : null),
     );
 
     await _repo.saveMatch(match);
@@ -795,11 +801,42 @@ class AppDataNotifier extends Notifier<AppDataState> {
     state = state.copyWith(ballEvents: nextList);
   }
 
-  Future<void> startSecondInnings(String matchId) async {
+  Future<void> updateInningsOpeners({
+    required String inningsId,
+    required String strikerId,
+    required String nonStrikerId,
+    required String bowlerId,
+  }) async {
+    InningsRecord? target;
+    for (final i in state.innings) {
+      if (i.id == inningsId) {
+        target = i;
+        break;
+      }
+    }
+    if (target == null) return;
+
+    final updated = target.copyWith(
+      openingStrikerId: strikerId,
+      openingNonStrikerId: nonStrikerId,
+      openingBowlerId: bowlerId,
+    );
+    await _repo.saveInnings(updated);
+    state = state.copyWith(
+      innings: state.innings.map((i) => i.id == updated.id ? updated : i).toList(),
+    );
+  }
+
+  Future<InningsRecord?> startSecondInnings(
+    String matchId, {
+    String? openingStrikerId,
+    String? openingNonStrikerId,
+    String? openingBowlerId,
+  }) async {
     final match = state.matchById(matchId);
-    if (match == null) return;
+    if (match == null) return null;
     final list = state.inningsForMatch(matchId);
-    if (list.isEmpty || list.any((i) => i.inningsNumber == 2)) return;
+    if (list.isEmpty || list.any((i) => i.inningsNumber == 2)) return null;
 
     final inn1 = list.first;
     final snap1 = state.projectInnings(inn1, match);
@@ -815,15 +852,18 @@ class AppDataNotifier extends Notifier<AppDataState> {
       bowlingTeamId: inn1.battingTeamId,
       maxBalls: match.rulesConfig.maxBallsPerInnings,
       targetRuns: target,
-      openingStrikerId: batTeam != null && batTeam.players.isNotEmpty
-          ? batTeam.players[0].id
-          : null,
-      openingNonStrikerId: batTeam != null && batTeam.players.length > 1
-          ? batTeam.players[1].id
-          : null,
-      openingBowlerId: bowlTeam != null && bowlTeam.players.isNotEmpty
-          ? bowlTeam.players.last.id
-          : null,
+      openingStrikerId: openingStrikerId ??
+          (batTeam != null && batTeam.players.isNotEmpty
+              ? batTeam.players[0].id
+              : null),
+      openingNonStrikerId: openingNonStrikerId ??
+          (batTeam != null && batTeam.players.length > 1
+              ? batTeam.players[1].id
+              : null),
+      openingBowlerId: openingBowlerId ??
+          (bowlTeam != null && bowlTeam.players.isNotEmpty
+              ? bowlTeam.players.first.id
+              : null),
     );
     final updatedMatch = match.copyWith(
       status: MatchStatus.live,
@@ -836,6 +876,7 @@ class AppDataNotifier extends Notifier<AppDataState> {
       matches:
           state.matches.map((m) => m.id == matchId ? updatedMatch : m).toList(),
     );
+    return inn2;
   }
 
   Future<void> applyDlsTarget({

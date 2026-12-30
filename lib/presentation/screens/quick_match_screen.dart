@@ -292,7 +292,16 @@ class _QuickMatchScreenState extends ConsumerState<QuickMatchScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
+          Text(
+            'Next step: pick the 2 opening batsmen and opening bowler before ball 1.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+            ),
+          ),
+          const SizedBox(height: 10),
           SizedBox(
             height: 54,
             child: FilledButton.icon(

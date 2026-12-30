@@ -29,6 +29,7 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
   bool _askWagonWheel = false;
   String? _selectedBowlerOverride;
   bool _bootstrapped = false;
+  final Set<String> _openersPromptedInningsIds = {};
 
   CelebrationType? _celebrationType;
   String _celebrationSubtitle = '';
@@ -43,6 +44,177 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
         ref.read(appDataProvider.notifier).startInningsIfMissing(widget.matchId);
       }
     });
+  }
+
+  /// Opens a clear picker to choose Opening Striker, Non-Striker, and Bowler
+  /// from the actual batting & bowling teams.
+  Future<void> _showOpeningPlayersPopup({
+    required InningsRecord innings,
+    required Team batTeam,
+    required Team bowlTeam,
+  }) async {
+    if (batTeam.players.isEmpty || bowlTeam.players.isEmpty) return;
+
+    String strikerId = batTeam.players.any((p) => p.id == innings.openingStrikerId)
+        ? innings.openingStrikerId!
+        : batTeam.players.first.id;
+
+    String nonStrikerId =
+        batTeam.players.any((p) => p.id == innings.openingNonStrikerId && p.id != strikerId)
+            ? innings.openingNonStrikerId!
+            : batTeam.players.firstWhere(
+                (p) => p.id != strikerId,
+                orElse: () => batTeam.players.first,
+              ).id;
+
+    String bowlerId = bowlTeam.players.any((p) => p.id == innings.openingBowlerId)
+        ? innings.openingBowlerId!
+        : bowlTeam.players.first.id;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Select Opening Players (Inn ${innings.inningsNumber})',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${batTeam.name} batting · ${bowlTeam.name} bowling',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(ctx).colorScheme.onSurface.withValues(alpha: 0.7),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: 380,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'BATTING — ${batTeam.name.toUpperCase()}',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.0,
+                      color: Theme.of(ctx).colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('popup-s-$strikerId'),
+                    initialValue: strikerId,
+                    decoration: const InputDecoration(
+                      labelText: 'Opening Batsman 1 (On Strike *)',
+                      prefixIcon: Icon(Icons.sports_cricket_rounded),
+                    ),
+                    items: batTeam.players
+                        .map((p) => DropdownMenuItem(
+                              value: p.id,
+                              child: Text(p.fullName, overflow: TextOverflow.ellipsis),
+                            ))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setD(() {
+                        strikerId = v;
+                        if (nonStrikerId == strikerId && batTeam.players.length > 1) {
+                          nonStrikerId = batTeam.players
+                              .firstWhere((p) => p.id != strikerId)
+                              .id;
+                        }
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('popup-ns-$nonStrikerId'),
+                    initialValue: nonStrikerId,
+                    decoration: const InputDecoration(
+                      labelText: 'Opening Batsman 2 (Runner)',
+                      prefixIcon: Icon(Icons.directions_run_rounded),
+                    ),
+                    items: batTeam.players
+                        .where((p) => batTeam.players.length == 1 || p.id != strikerId)
+                        .map((p) => DropdownMenuItem(
+                              value: p.id,
+                              child: Text(p.fullName, overflow: TextOverflow.ellipsis),
+                            ))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setD(() => nonStrikerId = v);
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    'BOWLING — ${bowlTeam.name.toUpperCase()}',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.0,
+                      color: Theme.of(ctx).colorScheme.secondary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('popup-bw-$bowlerId'),
+                    initialValue: bowlerId,
+                    decoration: const InputDecoration(
+                      labelText: 'Opening Bowler',
+                      prefixIcon: Icon(Icons.sports_baseball_rounded),
+                    ),
+                    items: bowlTeam.players
+                        .map((p) => DropdownMenuItem(
+                              value: p.id,
+                              child: Text(p.fullName, overflow: TextOverflow.ellipsis),
+                            ))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setD(() => bowlerId = v);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: FilledButton.icon(
+                onPressed: () => Navigator.pop(ctx, true),
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text(
+                  'Confirm Openers & Start!',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (saved == true && mounted) {
+      await ref.read(appDataProvider.notifier).updateInningsOpeners(
+            inningsId: innings.id,
+            strikerId: strikerId,
+            nonStrikerId: nonStrikerId,
+            bowlerId: bowlerId,
+          );
+      setState(() => _selectedBowlerOverride = bowlerId);
+    }
   }
 
   void _triggerCelebration(CelebrationType type, String subtitle) {
@@ -911,6 +1083,21 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
       ballsPerOver: match.rulesConfig.ballsPerOver,
     );
 
+    if (snap.activeEvents.isEmpty &&
+        !match.isLocked &&
+        !_openersPromptedInningsIds.contains(currentInn.id)) {
+      _openersPromptedInningsIds.add(currentInn.id);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _showOpeningPlayersPopup(
+            innings: currentInn,
+            batTeam: batTeam,
+            bowlTeam: bowlTeam,
+          );
+        }
+      });
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Text(match.title, overflow: TextOverflow.ellipsis),
@@ -929,6 +1116,12 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
             onSelected: (v) async {
               final notifier = ref.read(appDataProvider.notifier);
               switch (v) {
+                case 'openers':
+                  await _showOpeningPlayersPopup(
+                    innings: currentInn,
+                    batTeam: batTeam,
+                    bowlTeam: bowlTeam,
+                  );
                 case 'swap':
                   await notifier.recordBall(
                     match: match,
@@ -950,6 +1143,7 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                 case 'declare':
                   await notifier.declareInnings(currentInn, match);
                 case 'start2':
+                  setState(() => _selectedBowlerOverride = null);
                   await notifier.startSecondInnings(match.id);
                 case 'superover':
                   final so = await notifier.launchSuperOver(match);
@@ -961,6 +1155,11 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
               }
             },
             itemBuilder: (ctx) => [
+              if (snap.activeEvents.isEmpty && !match.isLocked)
+                const PopupMenuItem(
+                  value: 'openers',
+                  child: Text('Select / Change Openers'),
+                ),
               const PopupMenuItem(value: 'swap', child: Text('Change Strike')),
               const PopupMenuItem(value: 'penalty', child: Text('Add +5 Penalty Runs')),
               const PopupMenuItem(value: 'dls', child: Text('Change Target (Rain / DLS)')),
@@ -1153,11 +1352,19 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                             children: [
                               Expanded(
                                 child: _CreasePill(
-                                  name: striker?.shortName ?? 'Batsman 1',
+                                  name: striker?.shortName ?? 'Pick Batsman 1',
                                   runs: strikerLine?.runs ?? 0,
                                   balls: strikerLine?.balls ?? 0,
                                   isStriker: true,
                                   onTap: () {
+                                    if (snap.activeEvents.isEmpty && !match.isLocked) {
+                                      _showOpeningPlayersPopup(
+                                        innings: currentInn,
+                                        batTeam: batTeam,
+                                        bowlTeam: bowlTeam,
+                                      );
+                                      return;
+                                    }
                                     ref.read(appDataProvider.notifier).recordBall(
                                           match: match,
                                           innings: currentInn,
@@ -1191,10 +1398,17 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                               ),
                               Expanded(
                                 child: _CreasePill(
-                                  name: nonStriker?.shortName ?? 'Batsman 2',
+                                  name: nonStriker?.shortName ?? 'Pick Batsman 2',
                                   runs: nonStrikerLine?.runs ?? 0,
                                   balls: nonStrikerLine?.balls ?? 0,
                                   isStriker: false,
+                                  onTap: snap.activeEvents.isEmpty && !match.isLocked
+                                      ? () => _showOpeningPlayersPopup(
+                                            innings: currentInn,
+                                            batTeam: batTeam,
+                                            bowlTeam: bowlTeam,
+                                          )
+                                      : null,
                                 ),
                               ),
                             ],
@@ -1283,9 +1497,12 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                                 snap.isInningsComplete)
                               FilledButton(
                                 style: FilledButton.styleFrom(backgroundColor: CricColors.pitchGreen),
-                                onPressed: () => ref
-                                    .read(appDataProvider.notifier)
-                                    .startSecondInnings(match.id),
+                                onPressed: () {
+                                  setState(() => _selectedBowlerOverride = null);
+                                  ref
+                                      .read(appDataProvider.notifier)
+                                      .startSecondInnings(match.id);
+                                },
                                 child: const Text('Start 2nd Innings'),
                               )
                             else if (!match.isLocked && match.status == MatchStatus.tied)
