@@ -13,30 +13,33 @@ class BallChip extends StatelessWidget {
     final token = event.shortToken;
     Color bg;
     Color fg = Colors.white;
+    Color borderColor = Colors.transparent;
 
-    final scheme = Theme.of(context).colorScheme;
     if (event.wicketType.isDismissal) {
-      bg = CricColors.royalBlueDark; // Deep Blood Scarlet
+      bg = CricColors.wicketRed; // High-contrast Crimson for wickets
       fg = Colors.white;
     } else if (event.runsOffBat == 6) {
-      bg = CricColors.royalBlue; // Signal Scarlet #E3432F
+      bg = CricColors.blazeOrange; // Kinetic Blaze Orange (#F97316)
       fg = Colors.white;
     } else if (event.runsOffBat == 4) {
-      bg = CricColors.electricSky; // Hot Coral #FF6A52
-      fg = const Color(0xFF1A0603);
+      bg = CricColors.royalBlue; // Royal Athletic Blue (#2563EB)
+      fg = Colors.white;
     } else if (event.extraType == ExtraType.wide ||
         event.extraType == ExtraType.noBall ||
         event.extraType == ExtraType.penalty) {
-      bg = scheme.surfaceContainerHighest;
-      fg = CricColors.electricSky;
+      bg = const Color(0xFFFFF7ED);
+      fg = const Color(0xFFC2410C);
+      borderColor = const Color(0xFFFDBA74);
     } else if (event.runsOffBat > 0 ||
         event.extraType == ExtraType.bye ||
         event.extraType == ExtraType.legBye) {
-      bg = scheme.surfaceContainerHighest;
-      fg = scheme.onSurface;
+      bg = const Color(0xFFEFF6FF);
+      fg = const Color(0xFF1E40AF);
+      borderColor = const Color(0xFFBFDBFE);
     } else {
-      bg = scheme.surface;
-      fg = scheme.onSurface.withValues(alpha: 0.6);
+      bg = CricColors.elevated;
+      fg = CricColors.secondaryInk;
+      borderColor = const Color(0xFFCBD5E1);
     }
 
     return Container(
@@ -46,11 +49,7 @@ class BallChip extends StatelessWidget {
         color: bg,
         borderRadius: BorderRadius.circular(size / 2),
         border: Border.all(
-          color: event.isFreeHit
-              ? CricColors.electricSky
-              : (event.runsOffBat >= 4 || event.wicketType.isDismissal)
-                  ? Colors.transparent
-                  : scheme.outline,
+          color: event.isFreeHit ? CricColors.blazeOrange : borderColor,
           width: event.isFreeHit ? 2 : 1,
         ),
       ),

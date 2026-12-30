@@ -19,15 +19,15 @@ class SyncStatusBadge extends ConsumerWidget {
     final String label;
 
     if (offline) {
-      color = const Color(0xFFFDE047);
+      color = const Color(0xFFEA580C);
       icon = Icons.cloud_off_rounded;
       label = pendingCount > 0 ? 'Offline · $pendingCount' : 'Offline';
     } else if (pendingCount > 0) {
-      color = Colors.white;
+      color = const Color(0xFF2563EB);
       icon = Icons.sync_rounded;
       label = 'Saving $pendingCount';
     } else {
-      color = const Color(0xFF86EFAC);
+      color = const Color(0xFF16A34A);
       icon = Icons.check_circle_rounded;
       label = AppConfig.isSupabaseActive ? 'Live Synced' : 'Saved';
     }

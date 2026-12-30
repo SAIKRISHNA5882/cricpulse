@@ -12,9 +12,9 @@ class CricPulseApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'CricPulse — Live Cricket Scoring & Portal',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.umbra,
-      darkTheme: AppTheme.umbra,
-      themeMode: ThemeMode.dark,
+      theme: AppTheme.daylight,
+      darkTheme: AppTheme.daylight,
+      themeMode: ThemeMode.light,
       routerConfig: appRouter,
     );
   }

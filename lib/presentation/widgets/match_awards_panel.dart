@@ -75,7 +75,7 @@ SocialAwardCardData buildMatchAwardCardData({
   );
 }
 
-/// Compact player award tag pill locked to Umbra Obsidian & Scarlet tones.
+/// Compact player award tag pill styled for Pro Performance Light.
 class AwardTagPill extends StatelessWidget {
   const AwardTagPill({
     super.key,
@@ -89,13 +89,25 @@ class AwardTagPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isHero = kind == MatchAwardKind.mvp;
-    final accent = switch (kind) {
-      MatchAwardKind.mvp => CricColors.scarlet,
-      MatchAwardKind.highestRunScorer => CricColors.coral,
-      MatchAwardKind.superStriker => CricColors.coral,
-      MatchAwardKind.bestBowler => CricColors.roseSand,
-      MatchAwardKind.bestWicketTaker => CricColors.scarlet,
-      MatchAwardKind.bestBowlingAverage => CricColors.roseSand,
+    final (Color bg, Color fg, Color bd) = switch (kind) {
+      MatchAwardKind.mvp => (
+          CricColors.royalBlue,
+          Colors.white,
+          CricColors.royalBlue,
+        ),
+      MatchAwardKind.highestRunScorer ||
+      MatchAwardKind.superStriker => (
+          const Color(0xFFFFF7ED),
+          const Color(0xFFC2410C),
+          const Color(0xFFFDBA74),
+        ),
+      MatchAwardKind.bestBowler ||
+      MatchAwardKind.bestWicketTaker ||
+      MatchAwardKind.bestBowlingAverage => (
+          const Color(0xFFEFF6FF),
+          const Color(0xFF1D4ED8),
+          const Color(0xFFBFDBFE),
+        ),
     };
 
     return Container(
@@ -104,15 +116,11 @@ class AwardTagPill extends StatelessWidget {
         vertical: compact ? 2 : 3,
       ),
       decoration: BoxDecoration(
-        color: isHero
-            ? CricColors.scarlet.withValues(alpha: 0.24)
-            : CricColors.elevated,
+        color: bg,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: isHero
-              ? CricColors.scarlet.withValues(alpha: 0.85)
-              : accent.withValues(alpha: 0.45),
-          width: isHero ? 1.1 : 0.9,
+          color: bd,
+          width: isHero ? 1.0 : 0.9,
         ),
       ),
       child: Row(
@@ -121,7 +129,7 @@ class AwardTagPill extends StatelessWidget {
           Icon(
             awardIcon(kind),
             size: compact ? 10 : 11.5,
-            color: isHero ? CricColors.ivory : accent,
+            color: fg,
           ),
           const SizedBox(width: 3),
           Text(
@@ -130,7 +138,7 @@ class AwardTagPill extends StatelessWidget {
               fontSize: compact ? 8.5 : 9.5,
               fontWeight: FontWeight.w900,
               letterSpacing: 0.5,
-              color: isHero ? CricColors.ivory : accent,
+              color: fg,
             ),
           ),
         ],
@@ -630,18 +638,26 @@ class _MvpHeroCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          gradient: LinearGradient(
+          gradient: const LinearGradient(
             colors: [
-              CricColors.scarletDeep.withValues(alpha: 0.65),
-              CricColors.card,
+              Color(0xFFEFF6FF),
+              Color(0xFFFFFFFF),
+              Color(0xFFFFF7ED),
             ],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
           border: Border.all(
-            color: CricColors.scarlet.withValues(alpha: 0.85),
-            width: 1.4,
+            color: CricColors.royalBlue.withValues(alpha: 0.55),
+            width: 1.5,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: CricColors.royalBlue.withValues(alpha: 0.08),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Column(
           children: [
@@ -663,7 +679,7 @@ class _MvpHeroCard extends StatelessWidget {
                           Icon(
                             Icons.emoji_events_rounded,
                             size: 14,
-                            color: CricColors.coral,
+                            color: CricColors.blazeOrange,
                           ),
                           SizedBox(width: 5),
                           Expanded(
@@ -674,7 +690,7 @@ class _MvpHeroCard extends StatelessWidget {
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: 1.0,
-                                color: CricColors.coral,
+                                color: CricColors.royalBlue,
                               ),
                             ),
                           ),
@@ -686,7 +702,7 @@ class _MvpHeroCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 19,
                           fontWeight: FontWeight.w900,
-                          color: CricColors.ivory,
+                          color: CricColors.primaryInk,
                         ),
                       ),
                       const SizedBox(height: 3),
@@ -697,7 +713,7 @@ class _MvpHeroCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: CricColors.roseSand,
+                          color: CricColors.secondaryInk,
                         ),
                       ),
                     ],
@@ -711,18 +727,15 @@ class _MvpHeroCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                   decoration: BoxDecoration(
-                    color: CricColors.canvas.withValues(alpha: 0.6),
+                    color: CricColors.royalBlue,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: CricColors.scarlet.withValues(alpha: 0.6),
-                    ),
                   ),
                   child: Text(
                     award.headlineStat,
                     style: AppTheme.tabular.copyWith(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w900,
-                      color: CricColors.ivory,
+                      color: Colors.white,
                     ),
                   ),
                 ),

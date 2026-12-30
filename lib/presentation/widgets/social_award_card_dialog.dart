@@ -343,44 +343,68 @@ class _UmbraSocialPoster extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = data.isHero ? CricColors.scarlet : CricColors.coral;
+    final accent = data.isHero ? CricColors.royalBlue : CricColors.blazeOrange;
+    final secondaryAccent =
+        data.isHero ? CricColors.blazeOrange : CricColors.royalBlue;
 
     return Container(
       width: width,
       height: height,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(24),
         gradient: const LinearGradient(
           colors: [
-            Color(0xFF070404),
-            Color(0xFF170907),
-            Color(0xFF0B0505),
+            Color(0xFFFFFFFF),
+            Color(0xFFF8FAFC),
+            Color(0xFFEFF6FF),
           ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
         ),
         border: Border.all(
-          color: CricColors.scarlet.withValues(alpha: 0.65),
-          width: 1.4,
+          color: CricColors.border,
+          width: 1.5,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: CricColors.primaryInk.withValues(alpha: 0.08),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Stack(
         children: [
-          // Ambient scarlet glow behind player photo
+          // Top athletic dual-color ribbon bar (Royal Blue -> Blaze Orange)
           Positioned(
-            top: isStory ? 95 : 22,
-            left: (width - 240) / 2,
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 6,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [accent, secondaryAccent],
+                ),
+              ),
+            ),
+          ),
+
+          // Subtle daylight ambient glow behind player photo
+          Positioned(
+            top: isStory ? 92 : 18,
+            left: (width - 230) / 2,
             child: IgnorePointer(
               child: Container(
-                width: 240,
-                height: 240,
+                width: 230,
+                height: 230,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
                     colors: [
-                      accent.withValues(alpha: 0.30),
-                      accent.withValues(alpha: 0.08),
+                      accent.withValues(alpha: 0.16),
+                      secondaryAccent.withValues(alpha: 0.06),
                       Colors.transparent,
                     ],
                   ),
@@ -393,7 +417,7 @@ class _UmbraSocialPoster extends StatelessWidget {
           Padding(
             padding: EdgeInsets.fromLTRB(
               isStory ? 20 : 16,
-              isStory ? 22 : 14,
+              isStory ? 26 : 16,
               isStory ? 20 : 16,
               isStory ? 18 : 12,
             ),
@@ -403,38 +427,35 @@ class _UmbraSocialPoster extends StatelessWidget {
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(5),
+                      padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: CricColors.scarlet.withValues(alpha: 0.25),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: CricColors.scarlet.withValues(alpha: 0.7),
-                        ),
+                        color: CricColors.royalBlue,
+                        borderRadius: BorderRadius.circular(9),
                       ),
                       child: const Icon(
                         Icons.sports_cricket_rounded,
                         size: 13,
-                        color: CricColors.ivory,
+                        color: Colors.white,
                       ),
                     ),
                     const SizedBox(width: 7),
                     const Text(
                       'CRICPULSE',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w900,
-                        letterSpacing: 1.8,
-                        color: CricColors.ivory,
+                        letterSpacing: 1.6,
+                        color: CricColors.primaryInk,
                       ),
                     ),
                     const Spacer(),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
                       decoration: BoxDecoration(
-                        color: CricColors.elevated,
+                        color: Colors.white,
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
-                          color: accent.withValues(alpha: 0.55),
+                          color: CricColors.border,
                         ),
                       ),
                       child: Text(
@@ -442,7 +463,7 @@ class _UmbraSocialPoster extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 8.5,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 0.9,
+                          letterSpacing: 0.8,
                           color: accent,
                         ),
                       ),
@@ -458,10 +479,10 @@ class _UmbraSocialPoster extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: CricColors.roseSand,
-                      letterSpacing: 0.3,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: CricColors.primaryInk,
+                      letterSpacing: 0.2,
                     ),
                   ),
                 ],
@@ -472,33 +493,37 @@ class _UmbraSocialPoster extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: CricColors.roseSand.withValues(alpha: 0.78),
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: CricColors.secondaryInk,
                     ),
                   ),
                 ],
 
                 const Spacer(),
 
-                // Award Pill
+                // Solid athletic Award Pill
                 Container(
                   padding: EdgeInsets.symmetric(
                     horizontal: isStory ? 14 : 11,
                     vertical: isStory ? 6 : 4,
                   ),
                   decoration: BoxDecoration(
-                    color: CricColors.scarlet.withValues(alpha: 0.24),
+                    color: accent,
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: accent.withValues(alpha: 0.85),
-                      width: 1.2,
-                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: accent.withValues(alpha: 0.28),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(data.icon, size: isStory ? 15 : 12, color: CricColors.ivory),
+                      Icon(data.icon, size: isStory ? 15 : 12, color: Colors.white),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
@@ -507,8 +532,8 @@ class _UmbraSocialPoster extends StatelessWidget {
                           style: TextStyle(
                             fontSize: isStory ? 10.5 : 9,
                             fontWeight: FontWeight.w900,
-                            letterSpacing: 1.1,
-                            color: CricColors.ivory,
+                            letterSpacing: 1.0,
+                            color: Colors.white,
                           ),
                         ),
                       ),
@@ -517,29 +542,43 @@ class _UmbraSocialPoster extends StatelessWidget {
                 ),
                 SizedBox(height: isStory ? 22 : 10),
 
-                // Player Profile Photo with Glowing Ring
+                // Player Profile Photo with Crisp White Frame + Accent Ring
                 Stack(
                   clipBehavior: Clip.none,
                   alignment: Alignment.center,
                   children: [
-                    PlayerAvatar(
-                      name: data.playerName,
-                      avatarUrl: avatarUrl,
-                      radius: isStory ? 60 : 40,
-                      highlight: true,
-                      ringColor: accent,
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: accent.withValues(alpha: 0.22),
+                            blurRadius: 20,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: PlayerAvatar(
+                        name: data.playerName,
+                        avatarUrl: avatarUrl,
+                        radius: isStory ? 58 : 38,
+                        highlight: true,
+                        ringColor: accent,
+                      ),
                     ),
                     Positioned(
                       bottom: isStory ? -6 : -4,
                       child: Container(
                         padding: EdgeInsets.symmetric(
                           horizontal: isStory ? 10 : 7,
-                          vertical: 2,
+                          vertical: 2.5,
                         ),
                         decoration: BoxDecoration(
-                          color: CricColors.scarlet,
+                          color: secondaryAccent,
                           borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: CricColors.canvas, width: 1.6),
+                          border: Border.all(color: Colors.white, width: 2),
                         ),
                         child: Text(
                           data.teamShortName.isNotEmpty
@@ -558,7 +597,7 @@ class _UmbraSocialPoster extends StatelessWidget {
                 ),
                 SizedBox(height: isStory ? 20 : 11),
 
-                // Player Name
+                // Bold Midnight Ink Player Name
                 Text(
                   data.playerName.toUpperCase(),
                   maxLines: 2,
@@ -567,23 +606,23 @@ class _UmbraSocialPoster extends StatelessWidget {
                   style: TextStyle(
                     fontSize: isStory ? 23 : 17,
                     fontWeight: FontWeight.w900,
-                    letterSpacing: 0.7,
+                    letterSpacing: 0.6,
                     height: 1.1,
-                    color: CricColors.ivory,
+                    color: CricColors.primaryInk,
                   ),
                 ),
-                SizedBox(height: isStory ? 16 : 6),
+                SizedBox(height: isStory ? 14 : 6),
 
-                // Huge Hero Stat
+                // Oversized Hero Stat
                 Text(
                   data.headlineStat,
                   textAlign: TextAlign.center,
                   style: AppTheme.tabular.copyWith(
-                    fontSize: isStory ? 38 : 26,
+                    fontSize: isStory ? 40 : 27,
                     fontWeight: FontWeight.w900,
                     color: accent,
                     height: 1.0,
-                    letterSpacing: -0.5,
+                    letterSpacing: -0.6,
                   ),
                 ),
                 const SizedBox(height: 5),
@@ -594,19 +633,26 @@ class _UmbraSocialPoster extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: isStory ? 12 : 10,
-                    fontWeight: FontWeight.w600,
-                    color: CricColors.roseSand,
+                    fontWeight: FontWeight.w700,
+                    color: CricColors.secondaryInk,
                   ),
                 ),
 
                 if (isStory && data.statChips.isNotEmpty) ...[
                   const SizedBox(height: 20),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
                     decoration: BoxDecoration(
-                      color: CricColors.card.withValues(alpha: 0.9),
+                      color: Colors.white,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: CricColors.border),
+                      boxShadow: [
+                        BoxShadow(
+                          color: CricColors.primaryInk.withValues(alpha: 0.03),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
                     ),
                     child: Row(
                       children: data.statChips.take(3).map((chip) {
@@ -616,9 +662,9 @@ class _UmbraSocialPoster extends StatelessWidget {
                               Text(
                                 chip.$2,
                                 style: AppTheme.tabular.copyWith(
-                                  fontSize: 15,
+                                  fontSize: 15.5,
                                   fontWeight: FontWeight.w900,
-                                  color: CricColors.ivory,
+                                  color: CricColors.primaryInk,
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -628,7 +674,7 @@ class _UmbraSocialPoster extends StatelessWidget {
                                   fontSize: 8.5,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: 0.7,
-                                  color: CricColors.roseSand,
+                                  color: CricColors.secondaryInk,
                                 ),
                               ),
                             ],
@@ -645,12 +691,12 @@ class _UmbraSocialPoster extends StatelessWidget {
                 Container(
                   width: double.infinity,
                   height: 1,
-                  color: CricColors.scarlet.withValues(alpha: 0.35),
+                  color: CricColors.border,
                 ),
                 SizedBox(height: isStory ? 10 : 7),
                 Row(
                   children: [
-                    const Icon(Icons.bolt_rounded, size: 12, color: CricColors.coral),
+                    Icon(Icons.bolt_rounded, size: 13, color: secondaryAccent),
                     const SizedBox(width: 4),
                     const Text(
                       'SCORED LIVE ON CRICPULSE',
@@ -658,7 +704,7 @@ class _UmbraSocialPoster extends StatelessWidget {
                         fontSize: 8.5,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.9,
-                        color: CricColors.ivory,
+                        color: CricColors.primaryInk,
                       ),
                     ),
                     const Spacer(),
@@ -666,10 +712,10 @@ class _UmbraSocialPoster extends StatelessWidget {
                       child: Text(
                         domain,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 7.5,
-                          fontWeight: FontWeight.w600,
-                          color: CricColors.roseSand.withValues(alpha: 0.85),
+                          fontWeight: FontWeight.w700,
+                          color: CricColors.secondaryInk,
                         ),
                       ),
                     ),

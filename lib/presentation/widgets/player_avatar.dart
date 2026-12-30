@@ -36,14 +36,12 @@ class PlayerAvatar extends StatelessWidget {
 
     Widget innerContent() {
       final fallback = Container(
-        color: highlight
-            ? CricColors.scarletDeep.withValues(alpha: 0.55)
-            : CricColors.elevated,
+        color: highlight ? const Color(0xFFEFF6FF) : CricColors.elevated,
         alignment: Alignment.center,
         child: Text(
           CricketFormatters.initials(name),
           style: TextStyle(
-            color: CricColors.ivory,
+            color: highlight ? CricColors.royalBlue : CricColors.primaryInk,
             fontSize: (radius * 0.72).clamp(9.0, 44.0),
             fontWeight: FontWeight.w900,
             letterSpacing: 0.4,
@@ -76,13 +74,13 @@ class PlayerAvatar extends StatelessWidget {
         shape: BoxShape.circle,
         border: Border.all(
           color: effectiveRing,
-          width: highlight ? 2.4 : 1.4,
+          width: highlight ? 2.6 : 1.4,
         ),
         boxShadow: highlight
             ? [
                 BoxShadow(
-                  color: effectiveRing.withValues(alpha: 0.38),
-                  blurRadius: radius * 0.65,
+                  color: effectiveRing.withValues(alpha: 0.24),
+                  blurRadius: radius * 0.45,
                   spreadRadius: 1,
                 ),
               ]
@@ -102,9 +100,9 @@ class PlayerAvatar extends StatelessWidget {
                 child: Container(
                   padding: EdgeInsets.all((radius * 0.16).clamp(4.0, 8.0)),
                   decoration: BoxDecoration(
-                    color: CricColors.scarlet,
+                    color: CricColors.royalBlue,
                     shape: BoxShape.circle,
-                    border: Border.all(color: CricColors.canvas, width: 1.8),
+                    border: Border.all(color: Colors.white, width: 2),
                   ),
                   child: Icon(
                     Icons.camera_alt_rounded,

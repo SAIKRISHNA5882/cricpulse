@@ -123,18 +123,15 @@ class PlayerStatsScreen extends ConsumerWidget {
                                   vertical: 6,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: CricColors.scarlet.withValues(alpha: 0.2),
+                                  color: CricColors.royalBlue,
                                   borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: CricColors.scarlet.withValues(alpha: 0.6),
-                                  ),
                                 ),
                                 child: Text(
                                   '${entry.mvpPoints.toStringAsFixed(1)} MVP',
                                   style: AppTheme.tabular.copyWith(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w900,
-                                    color: CricColors.ivory,
+                                    color: Colors.white,
                                   ),
                                 ),
                               ),

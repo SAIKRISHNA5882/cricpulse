@@ -159,17 +159,25 @@ class MatchCenterScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
-                  gradient: LinearGradient(
+                  gradient: const LinearGradient(
                     colors: [
-                      Theme.of(context).colorScheme.surface,
-                      Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
+                      Color(0xFFFFFFFF),
+                      Color(0xFFEFF6FF),
                     ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   border: Border.all(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
+                    color: CricColors.border,
+                    width: 1.2,
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: CricColors.primaryInk.withValues(alpha: 0.04),
+                      blurRadius: 14,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,7 +189,7 @@ class MatchCenterScreen extends ConsumerWidget {
                           decoration: BoxDecoration(
                             color: match.status == MatchStatus.live
                                 ? CricColors.wicketRed
-                                : CricColors.pitchGreen,
+                                : CricColors.royalBlue,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -194,14 +202,22 @@ class MatchCenterScreen extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          '${match.rulesConfig.presetLabel} · ${match.venue}',
-                          style: const TextStyle(color: Colors.white70, fontSize: 12),
+                        Expanded(
+                          child: Text(
+                            '${match.rulesConfig.presetLabel} · ${match.venue}',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: CricColors.secondaryInk,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                        const Spacer(),
                         if (!match.isLocked)
                           TextButton.icon(
-                            style: TextButton.styleFrom(foregroundColor: Colors.white),
+                            style: TextButton.styleFrom(
+                              foregroundColor: CricColors.royalBlue,
+                            ),
                             onPressed: () => context.push('/score/${match.id}'),
                             icon: const Icon(Icons.edit_rounded, size: 15),
                             label: const Text('Score'),
@@ -220,7 +236,7 @@ class MatchCenterScreen extends ConsumerWidget {
                               Text(
                                 data.teamById(inns[i].battingTeamId)?.name ?? 'Team',
                                 style: const TextStyle(
-                                  color: Colors.white70,
+                                  color: CricColors.secondaryInk,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -229,7 +245,7 @@ class MatchCenterScreen extends ConsumerWidget {
                                 '${snapshots[i].totalRuns}/${snapshots[i].wickets} '
                                 '(${CricketFormatters.ballsToOvers(snapshots[i].legalBalls, ballsPerOver: match.rulesConfig.ballsPerOver)})',
                                 style: AppTheme.tabular.copyWith(
-                                  color: Colors.white,
+                                  color: CricColors.primaryInk,
                                   fontSize: 22,
                                   fontWeight: FontWeight.w900,
                                 ),
@@ -247,9 +263,9 @@ class MatchCenterScreen extends ConsumerWidget {
                                 ? 'Target achieved!'
                                 : 'Need ${activeSnap.runsNeeded} off ${activeSnap.ballsRemaining} balls · RRR ${CricketFormatters.rate(activeSnap.requiredRunRate ?? 0)}',
                         style: const TextStyle(
-                          color: CricColors.amberBoundary,
+                          color: Color(0xFFEA580C),
                           fontSize: 13,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ],

@@ -1325,16 +1325,16 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
           SafeArea(
             child: Column(
               children: [
-                // 1. Umbra Obsidian & Signal Scarlet Telemetry Scoreboard Hero
+                // 1. Pro Performance Light Daylight Scoreboard Hero
                 Container(
                   width: double.infinity,
                   margin: const EdgeInsets.fromLTRB(12, 10, 12, 8),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
+                    gradient: const LinearGradient(
                       colors: [
-                        Theme.of(context).colorScheme.surface,
-                        Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
+                        Color(0xFFFFFFFF),
+                        Color(0xFFEFF6FF),
                       ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
@@ -1342,15 +1342,15 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: snap.isFreeHitActive
-                          ? CricColors.electricSky
-                          : Theme.of(context).colorScheme.primary.withValues(alpha: 0.45),
-                      width: snap.isFreeHitActive ? 2.0 : 1.2,
+                          ? CricColors.blazeOrange
+                          : CricColors.border,
+                      width: snap.isFreeHitActive ? 2.2 : 1.2,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
-                        blurRadius: 20,
-                        offset: const Offset(0, 6),
+                        color: CricColors.primaryInk.withValues(alpha: 0.05),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
                       ),
                     ],
                   ),
@@ -1364,11 +1364,11 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                             children: [
                               Text(
                                 '${batTeam.name.toUpperCase()} · BATTING',
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.primary,
+                                style: const TextStyle(
+                                  color: CricColors.royalBlue,
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w900,
-                                  letterSpacing: 1.1,
+                                  letterSpacing: 1.0,
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -1391,7 +1391,7 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                                   '${snap.totalRuns}/${snap.wickets}',
                                   key: ValueKey('${snap.totalRuns}/${snap.wickets}'),
                                   style: AppTheme.tabular.copyWith(
-                                    color: Theme.of(context).colorScheme.onSurface,
+                                    color: CricColors.primaryInk,
                                     fontSize: 42,
                                     fontWeight: FontWeight.w900,
                                     height: 1.0,
@@ -1406,7 +1406,7 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                             child: Text(
                               '($oversStr${match.rulesConfig.oversPerInnings > 0 ? '/${snap.maxBalls ~/ match.rulesConfig.ballsPerOver}' : ''})',
                               style: AppTheme.tabular.copyWith(
-                                color: Colors.white,
+                                color: CricColors.secondaryInk,
                                 fontSize: 17,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -1419,7 +1419,7 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                               Text(
                                 'Run Rate ${CricketFormatters.rate(snap.currentRunRate)}',
                                 style: AppTheme.tabular.copyWith(
-                                  color: const Color(0xFF86EFAC),
+                                  color: const Color(0xFF15803D),
                                   fontWeight: FontWeight.w800,
                                   fontSize: 13,
                                 ),
@@ -1428,7 +1428,7 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                                 Text(
                                   'Need Rate ${CricketFormatters.rate(snap.requiredRunRate!)}',
                                   style: AppTheme.tabular.copyWith(
-                                    color: const Color(0xFFFDE047),
+                                    color: const Color(0xFFEA580C),
                                     fontWeight: FontWeight.w800,
                                     fontSize: 13,
                                   ),
@@ -1437,8 +1437,9 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                                 Text(
                                   'Est. Score ${snap.projectedScore}',
                                   style: AppTheme.tabular.copyWith(
-                                    color: Colors.white70,
+                                    color: CricColors.secondaryInk,
                                     fontSize: 12,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                             ],
@@ -1454,7 +1455,7 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                                 ? 'Target Reached!'
                                 : 'Need ${snap.runsNeeded} runs in ${snap.ballsRemaining} balls (Target ${snap.targetRuns})',
                             style: const TextStyle(
-                              color: Color(0xFFFDE047),
+                              color: Color(0xFFEA580C),
                               fontSize: 13,
                               fontWeight: FontWeight.w800,
                             ),
