@@ -38,7 +38,13 @@ const server = http.createServer((req, res) => {
   let filePath = path.join(webDir, safePath === '/' ? 'index.html' : safePath);
 
   if (!filePath.startsWith(webDir) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-    filePath = path.join(webDir, 'index.html');
+    const fallback = path.join(webDir, 'index.html');
+    if (!fs.existsSync(fallback)) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('index.html not found');
+      return;
+    }
+    filePath = fallback;
   }
 
   const ext = path.extname(filePath).toLowerCase();
@@ -51,7 +57,13 @@ const server = http.createServer((req, res) => {
     'Content-Type': contentType,
     'Cache-Control': cacheControl,
   });
-  fs.createReadStream(filePath).pipe(res);
+  const stream = fs.createReadStream(filePath);
+  stream.on('error', (err) => {
+    console.error('Stream error:', err);
+    if (!res.headersSent) res.writeHead(500);
+    res.end('Internal Server Error');
+  });
+  stream.pipe(res);
 });
 
 server.listen(port, '0.0.0.0', () => {

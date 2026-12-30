@@ -1,13 +1,13 @@
-# Keep only Cloud Run runtime artifacts (build/web, server.mjs, package.json)
-.git/
-.github/
-.dart_tool/
-.idea/
-.gradle/
-android/
-ios/
-lib/
-test/
+# Explicitly include only Cloud Run runtime artifacts
+*
+!server.mjs
+!package.json
+!build/
+build/*
+!build/web/
+!build/web/**
+build/web/**/*.map
+
 supabase/
 assets/
 web/

@@ -54,4 +54,6 @@ android/key.properties
 .env
 .env.*
 ios/ExportOptions.plist
+cloudrun_dist/
+
 
