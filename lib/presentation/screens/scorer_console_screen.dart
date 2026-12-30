@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/cricket_formatters.dart';
+import '../../domain/engines/match_awards_calculator.dart';
 import '../../domain/models/ball_event.dart';
 import '../../domain/models/match_models.dart';
 import '../../domain/models/scorecard_models.dart';
@@ -13,6 +14,7 @@ import '../providers/app_providers.dart';
 import '../widgets/ball_chip.dart';
 import '../widgets/cricket_animations.dart';
 import '../widgets/cricket_charts.dart';
+import '../widgets/match_awards_panel.dart';
 import '../widgets/sync_status_badge.dart';
 
 class ScorerConsoleScreen extends ConsumerStatefulWidget {
@@ -316,6 +318,11 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
         snap: postSnap,
         ballsPerOver: updatedMatch.rulesConfig.ballsPerOver,
       );
+    } else if (postSnap.isInningsComplete && updatedMatch.status == MatchStatus.completed) {
+      final delayMs = (runsOffBat == 6 || runsOffBat == 4 || wicketType.isDismissal) ? 950 : 350;
+      await Future<void>.delayed(Duration(milliseconds: delayMs));
+      if (!mounted) return;
+      await _showMatchCompletedAwardsDialog(updatedMatch);
     }
   }
 
@@ -1000,26 +1007,154 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
     }
   }
 
+  MatchAwardsSummary _computeMatchAwards(CricketMatch match) {
+    final data = ref.read(appDataProvider);
+    final inns = data.inningsForMatch(match.id);
+    final snaps = inns.map((i) => data.projectInnings(i, match)!).toList();
+    return MatchAwardsCalculator.compute(
+      match: match,
+      innings: inns,
+      events: data.ballEvents,
+      teams: data.teams,
+      precomputedSnapshots: snaps,
+    );
+  }
+
+  /// Post-match Awards & Player Tags summary popup (auto-shown when match finishes).
+  Future<void> _showMatchCompletedAwardsDialog(CricketMatch match) async {
+    final awards = _computeMatchAwards(match);
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: CricColors.scarlet.withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: CricColors.scarlet.withValues(alpha: 0.65)),
+              ),
+              child: const Icon(
+                Icons.emoji_events_rounded,
+                color: CricColors.coral,
+                size: 26,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Match Complete — Awards!',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                  ),
+                  Text(
+                    match.resultSummary.isNotEmpty
+                        ? match.resultSummary
+                        : match.title,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: CricColors.coral,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 400,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'MVP, Super Striker, Best Bowler, Best Bowling Avg, Best Wicket Taker & Highest Run Scorer:',
+                  style: TextStyle(fontSize: 11.5, color: CricColors.roseSand),
+                ),
+                const SizedBox(height: 12),
+                MatchAwardsCompactList(summary: awards),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'view'),
+            child: const Text('Full Scorecard & Tags'),
+          ),
+          if (!match.isLocked)
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(ctx, 'lock'),
+              icon: const Icon(Icons.lock_rounded, size: 16),
+              label: const Text('Finish & Lock'),
+            )
+          else
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, 'close'),
+              child: const Text('Done'),
+            ),
+        ],
+      ),
+    );
+
+    if (!mounted) return;
+    if (action == 'view') {
+      context.push('/match/${match.id}');
+    } else if (action == 'lock') {
+      await _openSignOffDialog(match);
+    }
+  }
+
   Future<void> _openSignOffDialog(CricketMatch match) async {
+    final awards = _computeMatchAwards(match);
     final capA = TextEditingController();
     final capB = TextEditingController();
     final ump = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: const Text('Finish & Lock Match'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Enter captain and umpire names to lock this scorecard.',
-                style: TextStyle(fontSize: 12)),
-            const SizedBox(height: 12),
-            TextField(controller: capA, decoration: const InputDecoration(labelText: 'Captain 1 Name')),
-            const SizedBox(height: 8),
-            TextField(controller: capB, decoration: const InputDecoration(labelText: 'Captain 2 Name')),
-            const SizedBox(height: 8),
-            TextField(controller: ump, decoration: const InputDecoration(labelText: 'Umpire Name')),
-          ],
+        content: SizedBox(
+          width: 400,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (awards.hasAnyAward) ...[
+                  const Text(
+                    'FINAL MATCH AWARDS & TAGS',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.9,
+                      color: CricColors.coral,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  MatchAwardsCompactList(summary: awards),
+                  const Divider(height: 20),
+                ],
+                const Text(
+                  'Enter captain and umpire names to lock this scorecard and finalize awards.',
+                  style: TextStyle(fontSize: 12, color: CricColors.roseSand),
+                ),
+                const SizedBox(height: 12),
+                TextField(controller: capA, decoration: const InputDecoration(labelText: 'Captain 1 Name')),
+                const SizedBox(height: 8),
+                TextField(controller: capB, decoration: const InputDecoration(labelText: 'Captain 2 Name')),
+                const SizedBox(height: 8),
+                TextField(controller: ump, decoration: const InputDecoration(labelText: 'Umpire Name')),
+              ],
+            ),
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
@@ -1040,7 +1175,7 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
           );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Match finished and locked!')),
+          const SnackBar(content: Text('Match finished, awards finalized & locked!')),
         );
       }
     }
@@ -1516,10 +1651,21 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                                 },
                                 child: const Text('Super Over'),
                               )
-                            else if (!match.isLocked)
+                            else if (!match.isLocked) ...[
+                              OutlinedButton(
+                                onPressed: () => _showMatchCompletedAwardsDialog(match),
+                                child: const Text('Awards'),
+                              ),
+                              const SizedBox(width: 8),
                               FilledButton(
                                 onPressed: () => _openSignOffDialog(match),
                                 child: const Text('Finish'),
+                              ),
+                            ] else
+                              FilledButton.icon(
+                                onPressed: () => _showMatchCompletedAwardsDialog(match),
+                                icon: const Icon(Icons.emoji_events_rounded, size: 16),
+                                label: const Text('Awards'),
                               ),
                           ],
                         ),

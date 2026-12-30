@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/cricket_formatters.dart';
+import '../../domain/engines/match_awards_calculator.dart';
 import '../../domain/models/match_models.dart';
 import '../providers/app_providers.dart';
 import '../widgets/app_shell.dart';
@@ -225,7 +226,7 @@ class HomeScreen extends ConsumerWidget {
                   crossAxisCount: isWide ? 2 : 1,
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
-                  mainAxisExtent: 210,
+                  mainAxisExtent: 240,
                 ),
                 itemCount: completedMatches.length,
                 itemBuilder: (context, idx) =>
@@ -455,6 +456,15 @@ class _MatchCard extends StatelessWidget {
       return match.status == MatchStatus.scheduled ? 'Yet to bat' : '—';
     }
 
+    final MatchAward? mvp = match.status == MatchStatus.completed && inns.isNotEmpty
+        ? MatchAwardsCalculator.compute(
+            match: match,
+            innings: inns,
+            events: data.ballEvents,
+            teams: data.teams,
+          ).mvp
+        : null;
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -540,6 +550,31 @@ class _MatchCard extends StatelessWidget {
                     : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
               ),
             ),
+            if (mvp != null) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.emoji_events_rounded,
+                    size: 13,
+                    color: CricColors.coral,
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      'MVP: ${mvp.playerName} (${mvp.teamShortName}) · ${mvp.detailLine}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: CricColors.coral,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const Spacer(),
             Row(
               children: [
@@ -562,7 +597,11 @@ class _MatchCard extends StatelessWidget {
                     ),
                     onPressed: () => context.push('/match/${match.id}'),
                     icon: const Icon(Icons.scoreboard_outlined, size: 15),
-                    label: const Text('Scorecard', style: TextStyle(fontSize: 12)),
+                    label: Text(
+                      match.status == MatchStatus.completed ? 'Scorecard & Awards' : 'Scorecard',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 4),

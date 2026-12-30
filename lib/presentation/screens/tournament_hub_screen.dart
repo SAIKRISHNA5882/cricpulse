@@ -37,6 +37,16 @@ class TournamentHubScreen extends ConsumerWidget {
     final orange = TournamentStatsCalculator.orangeCap(allStats);
     final purple = TournamentStatsCalculator.purpleCap(allStats);
     final mvp = TournamentStatsCalculator.mvpRankings(allStats);
+    final superStrikers = allStats
+        .where((e) => e.runs > 0 && (e.ballsFaced >= 5 || e.runs >= 10))
+        .toList()
+      ..sort((a, b) => b.strikeRate.compareTo(a.strikeRate));
+    final bestAvg = allStats.where((e) => e.wickets > 0).toList()
+      ..sort((a, b) {
+        final cmp = a.bowlingAverage.compareTo(b.bowlingAverage);
+        if (cmp != 0) return cmp;
+        return b.wickets.compareTo(a.wickets);
+      });
 
     return DefaultTabController(
       length: 3,
@@ -274,6 +284,22 @@ class TournamentHubScreen extends ConsumerWidget {
                         icon: Icons.star_rounded,
                         entries: mvp.take(5).toList(),
                         statBuilder: (e) => '${e.mvpPoints.toStringAsFixed(1)} pts',
+                      ),
+                      const SizedBox(height: 14),
+                      _CapBoardCard(
+                        title: 'Super Striker — Highest Strike Rate',
+                        color: CricColors.coral,
+                        icon: Icons.bolt_rounded,
+                        entries: superStrikers.take(5).toList(),
+                        statBuilder: (e) => 'SR ${CricketFormatters.rate(e.strikeRate, decimals: 1)} (${e.runs}/${e.ballsFaced})',
+                      ),
+                      const SizedBox(height: 14),
+                      _CapBoardCard(
+                        title: 'Best Bowling Average',
+                        color: CricColors.roseSand,
+                        icon: Icons.analytics_rounded,
+                        entries: bestAvg.take(5).toList(),
+                        statBuilder: (e) => 'Avg ${e.bowlingAverage.toStringAsFixed(2)} (${e.wickets} wkts)',
                       ),
                     ],
                   ),

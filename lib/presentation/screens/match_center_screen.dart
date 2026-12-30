@@ -7,12 +7,14 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/cricket_formatters.dart';
+import '../../domain/engines/match_awards_calculator.dart';
 import '../../domain/models/match_models.dart';
 import '../../domain/models/scorecard_models.dart';
 import '../providers/app_providers.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/ball_chip.dart';
 import '../widgets/cricket_charts.dart';
+import '../widgets/match_awards_panel.dart';
 
 class MatchCenterScreen extends ConsumerWidget {
   const MatchCenterScreen({super.key, required this.matchId});
@@ -118,12 +120,19 @@ class MatchCenterScreen extends ConsumerWidget {
 
     final inns = data.inningsForMatch(match.id);
     final snapshots = inns.map((i) => data.projectInnings(i, match)!).toList();
+    final awards = MatchAwardsCalculator.compute(
+      match: match,
+      innings: inns,
+      events: data.ballEvents,
+      teams: data.teams,
+      precomputedSnapshots: snapshots,
+    );
     final teamA = data.teamById(match.teamAId);
     final teamB = data.teamById(match.teamBId);
     final activeSnap = snapshots.isNotEmpty ? snapshots.last : null;
 
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: AppShell(
         title: match.title,
         showBack: true,
@@ -243,14 +252,52 @@ class MatchCenterScreen extends ConsumerWidget {
                         ),
                       ),
                     ],
+                    if (match.status == MatchStatus.completed && awards.mvp != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: CricColors.scarlet.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: CricColors.scarlet.withValues(alpha: 0.55),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.emoji_events_rounded,
+                              size: 15,
+                              color: CricColors.coral,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'MVP: ${awards.mvp!.playerName} (${awards.mvp!.teamShortName}) · ${awards.mvp!.detailLine}',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: CricColors.ivory,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
             ),
             const TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
               tabs: [
                 Tab(text: 'Live Feed'),
                 Tab(text: 'Full Scorecard'),
+                Tab(text: 'Awards'),
                 Tab(text: 'Analytics'),
               ],
             ),
@@ -306,12 +353,20 @@ class MatchCenterScreen extends ConsumerWidget {
                               title: '${bt?.name ?? 'Team'} — Innings ${inn.inningsNumber}',
                               snapshot: snap,
                               data: data,
+                              awards: awards,
                               ballsPerOver: match.rulesConfig.ballsPerOver,
                             );
                           },
                         ),
 
-                  // TAB 3: Analytics (Manhattan, Worm, Wagon Wheel, Pitch Map)
+                  // TAB 3: Match Awards, Stats & Player Tags
+                  MatchAwardsPanel(
+                    summary: awards,
+                    isCompleted: match.status == MatchStatus.completed,
+                    resultSummary: match.resultSummary,
+                  ),
+
+                  // TAB 4: Analytics (Manhattan, Worm, Wagon Wheel, Pitch Map)
                   snapshots.isEmpty
                       ? const Center(child: Text('Play some overs to view analytics.'))
                       : ListView(
@@ -390,12 +445,14 @@ class _InningsScorecardCard extends StatelessWidget {
     required this.title,
     required this.snapshot,
     required this.data,
+    required this.awards,
     required this.ballsPerOver,
   });
 
   final String title;
   final InningsSnapshot snapshot;
   final AppDataState data;
+  final MatchAwardsSummary awards;
   final int ballsPerOver;
 
   @override
@@ -429,7 +486,8 @@ class _InningsScorecardCard extends StatelessWidget {
               child: DataTable(
                 columnSpacing: 20,
                 headingRowHeight: 34,
-                dataRowMinHeight: 40,
+                dataRowMinHeight: 44,
+                dataRowMaxHeight: 72,
                 columns: const [
                   DataColumn(label: Text('Batter')),
                   DataColumn(label: Text('R'), numeric: true),
@@ -440,6 +498,13 @@ class _InningsScorecardCard extends StatelessWidget {
                 ],
                 rows: snapshot.battingCard.map((b) {
                   final p = data.playerById(b.playerId);
+                  final batTags = awards
+                      .tagsForPlayer(b.playerId)
+                      .where((k) =>
+                          k == MatchAwardKind.mvp ||
+                          k == MatchAwardKind.highestRunScorer ||
+                          k == MatchAwardKind.superStriker)
+                      .toList();
                   return DataRow(cells: [
                     DataCell(
                       InkWell(
@@ -459,6 +524,16 @@ class _InningsScorecardCard extends StatelessWidget {
                                 color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
                               ),
                             ),
+                            if (batTags.isNotEmpty) ...[
+                              const SizedBox(height: 3),
+                              Wrap(
+                                spacing: 4,
+                                runSpacing: 2,
+                                children: batTags
+                                    .map((k) => AwardTagPill(kind: k, compact: true))
+                                    .toList(),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -488,7 +563,8 @@ class _InningsScorecardCard extends StatelessWidget {
               child: DataTable(
                 columnSpacing: 22,
                 headingRowHeight: 34,
-                dataRowMinHeight: 38,
+                dataRowMinHeight: 40,
+                dataRowMaxHeight: 68,
                 columns: const [
                   DataColumn(label: Text('Bowler')),
                   DataColumn(label: Text('O'), numeric: true),
@@ -499,11 +575,35 @@ class _InningsScorecardCard extends StatelessWidget {
                 ],
                 rows: snapshot.bowlingCard.map((bw) {
                   final p = data.playerById(bw.playerId);
+                  final bowlTags = awards
+                      .tagsForPlayer(bw.playerId)
+                      .where((k) =>
+                          k == MatchAwardKind.mvp ||
+                          k == MatchAwardKind.bestBowler ||
+                          k == MatchAwardKind.bestWicketTaker ||
+                          k == MatchAwardKind.bestBowlingAverage)
+                      .toList();
                   return DataRow(cells: [
                     DataCell(InkWell(
                       onTap: () => context.push('/player/${bw.playerId}'),
-                      child: Text(p?.shortName ?? bw.playerId,
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(p?.shortName ?? bw.playerId,
+                              style: const TextStyle(fontWeight: FontWeight.w700)),
+                          if (bowlTags.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Wrap(
+                              spacing: 4,
+                              runSpacing: 2,
+                              children: bowlTags
+                                  .map((k) => AwardTagPill(kind: k, compact: true))
+                                  .toList(),
+                            ),
+                          ],
+                        ],
+                      ),
                     )),
                     DataCell(Text(
                         CricketFormatters.ballsToOvers(bw.legalBalls, ballsPerOver: ballsPerOver),
