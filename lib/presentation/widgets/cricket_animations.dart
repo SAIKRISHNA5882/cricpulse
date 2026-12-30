@@ -178,15 +178,15 @@ class _CricketCelebrationOverlayState extends State<CricketCelebrationOverlay>
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: widget.type == CelebrationType.six
-                                ? [const Color(0xFFEA580C), const Color(0xFFF59E0B)]
+                                ? [const Color(0xFFE3432F), const Color(0xFFFF6A52)]
                                 : widget.type == CelebrationType.wicket
-                                    ? [const Color(0xFF991B1B), const Color(0xFFDC2626)]
-                                    : [const Color(0xFF1E3A8A), const Color(0xFF0284C7)],
+                                    ? [const Color(0xFF7F1D1D), const Color(0xFFB8200F)]
+                                    : [const Color(0xFF1F1311), const Color(0xFFE3432F)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
                           borderRadius: BorderRadius.circular(26),
-                          border: Border.all(color: Colors.white, width: 3),
+                          border: Border.all(color: const Color(0xFFF6DDD6), width: 2.5),
                           boxShadow: [
                             BoxShadow(
                               color: badgeColor.withValues(alpha: 0.65),

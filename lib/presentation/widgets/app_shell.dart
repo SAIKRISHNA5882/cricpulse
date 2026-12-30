@@ -33,6 +33,13 @@ class AppShell extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(
+            height: 1,
+            color: Theme.of(context).colorScheme.outline,
+          ),
+        ),
         leading: showBack
             ? IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),
@@ -57,10 +64,11 @@ class AppShell extends ConsumerWidget {
                 child: Text(
                   title,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: 18,
-                    color: Colors.white,
+                    letterSpacing: 0.5,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
               ),
@@ -70,19 +78,25 @@ class AppShell extends ConsumerWidget {
         actions: [
           if (isWide) ...[
             TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.onSurface,
+              ),
               onPressed: () => context.go('/'),
               icon: const Icon(Icons.home_rounded, size: 16),
               label: const Text('Home'),
             ),
             TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.onSurface,
+              ),
               onPressed: () => context.go('/quick-match'),
               icon: const Icon(Icons.sports_cricket_rounded, size: 16),
               label: const Text('Quick Match'),
             ),
             TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.onSurface,
+              ),
               onPressed: () => context.go('/tournament/new'),
               icon: const Icon(Icons.emoji_events_rounded, size: 16),
               label: const Text('New Tournament'),
@@ -91,10 +105,12 @@ class AppShell extends ConsumerWidget {
           const SizedBox(width: 6),
           SyncStatusBadge(compact: !isWide),
           IconButton(
-            tooltip: themeMode == ThemeMode.dark ? 'Day Mode' : 'Night Mode',
+            tooltip: themeMode == ThemeMode.dark
+                ? 'Switch to Ascend Mint Palette'
+                : 'Switch to Umbra Scarlet Palette',
             icon: Icon(
-              themeMode == ThemeMode.dark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-              color: Colors.white,
+              Icons.palette_outlined,
+              color: Theme.of(context).colorScheme.primary,
             ),
             onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
           ),
@@ -102,7 +118,9 @@ class AppShell extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.onSurface,
+                ),
                 onPressed: () => context.push('/auth'),
                 icon: const Icon(Icons.person_outline_rounded, size: 16),
                 label: Text(auth.displayName),

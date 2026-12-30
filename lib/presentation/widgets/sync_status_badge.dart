@@ -32,6 +32,7 @@ class SyncStatusBadge extends ConsumerWidget {
       label = AppConfig.isSupabaseActive ? 'Live Synced' : 'Saved';
     }
 
+    final scheme = Theme.of(context).colorScheme;
     return InkWell(
       borderRadius: BorderRadius.circular(20),
       onTap: () async {
@@ -50,9 +51,9 @@ class SyncStatusBadge extends ConsumerWidget {
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10, vertical: 5),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.16),
+          color: scheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
+          border: Border.all(color: scheme.outline),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -62,7 +63,11 @@ class SyncStatusBadge extends ConsumerWidget {
               const SizedBox(width: 6),
               Text(
                 label,
-                style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  color: scheme.onSurface,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ],
           ],

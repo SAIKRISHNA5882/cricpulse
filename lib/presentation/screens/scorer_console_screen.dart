@@ -981,23 +981,32 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
           SafeArea(
             child: Column(
               children: [
-                // 1. Vibrant Royal Blue & Saffron Scoreboard Header
+                // 1. Umbra Obsidian & Signal Scarlet Telemetry Scoreboard Hero
                 Container(
                   width: double.infinity,
                   margin: const EdgeInsets.fromLTRB(12, 10, 12, 8),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [CricColors.royalBlueDark, CricColors.royalBlue],
+                    gradient: LinearGradient(
+                      colors: [
+                        Theme.of(context).colorScheme.surface,
+                        Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
+                      ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
                     borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: snap.isFreeHitActive
+                          ? CricColors.electricSky
+                          : Theme.of(context).colorScheme.primary.withValues(alpha: 0.45),
+                      width: snap.isFreeHitActive ? 2.0 : 1.2,
+                    ),
                     boxShadow: [
                       BoxShadow(
-                        color: CricColors.royalBlue.withValues(alpha: 0.25),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+                        blurRadius: 20,
+                        offset: const Offset(0, 6),
                       ),
                     ],
                   ),
@@ -1011,21 +1020,38 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                             children: [
                               Text(
                                 '${batTeam.name.toUpperCase()} · BATTING',
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.7,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.1,
                                 ),
                               ),
                               const SizedBox(height: 2),
-                              Text(
-                                '${snap.totalRuns}/${snap.wickets}',
-                                style: AppTheme.tabular.copyWith(
-                                  color: Colors.white,
-                                  fontSize: 40,
-                                  fontWeight: FontWeight.w900,
-                                  height: 1.0,
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 300),
+                                transitionBuilder: (child, anim) => FadeTransition(
+                                  opacity: anim,
+                                  child: SlideTransition(
+                                    position: Tween<Offset>(
+                                      begin: const Offset(0, 0.35),
+                                      end: Offset.zero,
+                                    ).animate(CurvedAnimation(
+                                      parent: anim,
+                                      curve: Curves.easeOutCubic,
+                                    )),
+                                    child: child,
+                                  ),
+                                ),
+                                child: Text(
+                                  '${snap.totalRuns}/${snap.wickets}',
+                                  key: ValueKey('${snap.totalRuns}/${snap.wickets}'),
+                                  style: AppTheme.tabular.copyWith(
+                                    color: Theme.of(context).colorScheme.onSurface,
+                                    fontSize: 42,
+                                    fontWeight: FontWeight.w900,
+                                    height: 1.0,
+                                  ),
                                 ),
                               ),
                             ],
@@ -1324,12 +1350,8 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                                             ? '⇄ SWAP'
                                             : null,
                                     height: 60,
-                                    bgColor: r == 0
-                                        ? Theme.of(context).colorScheme.surfaceContainerHighest
-                                        : CricColors.pitchGreen,
-                                    fgColor: r == 0
-                                        ? Theme.of(context).colorScheme.onSurface
-                                        : Colors.white,
+                                    bgColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                    fgColor: Theme.of(context).colorScheme.onSurface,
                                     onTap: () => _submitDelivery(
                                       match: match,
                                       innings: currentInn,
@@ -1352,8 +1374,8 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                                   label: '4',
                                   subLabel: 'FOUR',
                                   height: 64,
-                                  bgColor: CricColors.royalBlue,
-                                  fgColor: Colors.white,
+                                  bgColor: Theme.of(context).colorScheme.secondary,
+                                  fgColor: Theme.of(context).colorScheme.onSecondary,
                                   onTap: () => _submitDelivery(
                                     match: match,
                                     innings: currentInn,
@@ -1372,8 +1394,8 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                                   label: '6',
                                   subLabel: 'BOOM! SIX',
                                   height: 64,
-                                  bgColor: CricColors.saffron,
-                                  fgColor: Colors.white,
+                                  bgColor: Theme.of(context).colorScheme.primary,
+                                  fgColor: Theme.of(context).colorScheme.onPrimary,
                                   onTap: () => _submitDelivery(
                                     match: match,
                                     innings: currentInn,

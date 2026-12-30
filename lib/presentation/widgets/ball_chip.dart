@@ -14,26 +14,29 @@ class BallChip extends StatelessWidget {
     Color bg;
     Color fg = Colors.white;
 
+    final scheme = Theme.of(context).colorScheme;
     if (event.wicketType.isDismissal) {
-      bg = CricColors.wicketRed;
+      bg = CricColors.royalBlueDark; // Deep Blood Scarlet
+      fg = Colors.white;
     } else if (event.runsOffBat == 6) {
-      bg = CricColors.amberBoundary;
-      fg = Colors.black;
+      bg = CricColors.royalBlue; // Signal Scarlet #E3432F
+      fg = Colors.white;
     } else if (event.runsOffBat == 4) {
-      bg = CricColors.electricSky;
+      bg = CricColors.electricSky; // Hot Coral #FF6A52
+      fg = const Color(0xFF1A0603);
     } else if (event.extraType == ExtraType.wide ||
         event.extraType == ExtraType.noBall ||
         event.extraType == ExtraType.penalty) {
-      bg = CricColors.extraCyan;
-      fg = Colors.black;
+      bg = scheme.surfaceContainerHighest;
+      fg = CricColors.electricSky;
     } else if (event.runsOffBat > 0 ||
         event.extraType == ExtraType.bye ||
         event.extraType == ExtraType.legBye) {
-      bg = CricColors.pitchGreen;
-      fg = const Color(0xFF042F1E);
+      bg = scheme.surfaceContainerHighest;
+      fg = scheme.onSurface;
     } else {
-      bg = Theme.of(context).colorScheme.surfaceContainerHighest;
-      fg = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.78);
+      bg = scheme.surface;
+      fg = scheme.onSurface.withValues(alpha: 0.6);
     }
 
     return Container(
@@ -42,9 +45,14 @@ class BallChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(size / 2),
-        border: event.isFreeHit
-            ? Border.all(color: CricColors.freeHitViolet, width: 2)
-            : null,
+        border: Border.all(
+          color: event.isFreeHit
+              ? CricColors.electricSky
+              : (event.runsOffBat >= 4 || event.wicketType.isDismissal)
+                  ? Colors.transparent
+                  : scheme.outline,
+          width: event.isFreeHit ? 2 : 1,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

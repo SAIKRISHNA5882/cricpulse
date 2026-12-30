@@ -258,20 +258,29 @@ class _HeroActionBanner extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final offline = ref.watch(appDataProvider.select((s) => s.offlineMode));
 
+    final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(
-          colors: [CricColors.royalBlueDark, CricColors.royalBlue, Color(0xFF0284C7)],
+        gradient: LinearGradient(
+          colors: [
+            scheme.surface,
+            scheme.primary.withValues(alpha: 0.16),
+            scheme.surface,
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
+        border: Border.all(
+          color: scheme.primary.withValues(alpha: 0.4),
+          width: 1.2,
+        ),
         boxShadow: [
           BoxShadow(
-            color: CricColors.royalBlue.withValues(alpha: 0.25),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+            color: scheme.primary.withValues(alpha: 0.12),
+            blurRadius: 28,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
@@ -280,22 +289,56 @@ class _HeroActionBanner extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: scheme.primary,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: scheme.primary.withValues(alpha: 0.7),
+                                blurRadius: 8,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'LIVE CRICKET TELEMETRY',
+                          style: TextStyle(
+                            color: scheme.primary,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
                     Text(
-                      'Score Cricket Live — Simple & Fast! 🏏',
+                      'Score Cricket Live — Simple & Fast.',
                       style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
+                        color: scheme.onSurface,
+                        fontSize: 23,
                         fontWeight: FontWeight.w900,
+                        letterSpacing: -0.3,
                       ),
                     ),
-                    SizedBox(height: 6),
+                    const SizedBox(height: 6),
                     Text(
                       'Create your own teams, set overs, auto-track every ball, and share live scores with friends.',
-                      style: TextStyle(color: Colors.white, fontSize: 13.5),
+                      style: TextStyle(
+                        color: scheme.onSurface.withValues(alpha: 0.76),
+                        fontSize: 13.5,
+                      ),
                     ),
                   ],
                 ),
@@ -306,39 +349,27 @@ class _HeroActionBanner extends ConsumerWidget {
                     ref.read(appDataProvider.notifier).toggleOfflineSimulation(),
                 icon: Icon(
                   offline ? Icons.wifi_off_rounded : Icons.wifi_rounded,
-                  color: offline ? CricColors.saffron : CricColors.pitchGreen,
+                  color: offline ? scheme.primary : CricColors.pitchGreen,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           Wrap(
             spacing: 10,
             runSpacing: 10,
             children: [
               FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: CricColors.saffron,
-                  foregroundColor: Colors.white,
-                ),
                 onPressed: () => context.push('/quick-match'),
                 icon: const Icon(Icons.sports_cricket_rounded, size: 18),
                 label: const Text('Quick Match'),
               ),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: CricColors.pitchGreen,
-                  foregroundColor: Colors.white,
-                ),
+              OutlinedButton.icon(
                 onPressed: () => context.push('/tournament/new'),
                 icon: const Icon(Icons.emoji_events_rounded, size: 18),
                 label: const Text('New Tournament'),
               ),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  side: const BorderSide(color: Colors.white54),
-                ),
+              TextButton.icon(
                 onPressed: () => context.push('/auth'),
                 icon: const Icon(Icons.person_rounded, size: 18),
                 label: const Text('Account'),

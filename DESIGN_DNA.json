@@ -1,0 +1,62 @@
+{
+  "name": "CricPulse — Umbra × Kimi × Ascend Design DNA",
+  "version": "2.0.0",
+  "sources": [
+    "https://uberdesigner.ai/t/umbra",
+    "https://www.getlayers.ai/layer/kimi",
+    "https://www.getlayers.ai/layer/lumora",
+    "https://www.getlayers.ai/layer/ascend",
+    "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+    "https://github.com/textura-agency/ai-design-vault",
+    "https://github.com/zanwei/design-dna"
+  ],
+  "philosophy": {
+    "mood": "Cinematic sports telemetry — near-black calm with one razor-sharp accent color",
+    "rule": "Never mix rainbow palettes. 85% obsidian/carbon surfaces, 10% warm ivory text, 5% scarlet/coral accent."
+  },
+  "palettes": {
+    "umbra": {
+      "label": "Umbra Obsidian & Scarlet (Default)",
+      "canvas": "#070404",
+      "surface": "#0F0807",
+      "surfaceElevated": "#1A100E",
+      "border": "#2B1B18",
+      "accentPrimary": "#E3432F",
+      "accentHot": "#FF6A52",
+      "accentDeep": "#B8200F",
+      "textPrimary": "#F6DDD6",
+      "textSecondary": "#C9A7A0",
+      "semanticSuccess": "#34D399"
+    },
+    "ascend": {
+      "label": "Ascend Graphite & Mint (Toggle)",
+      "canvas": "#090B0E",
+      "surface": "#11151B",
+      "surfaceElevated": "#171D26",
+      "border": "#232B38",
+      "accentPrimary": "#34D399",
+      "accentHot": "#6EE7B7",
+      "accentDeep": "#059669",
+      "textPrimary": "#F3F6FA",
+      "textSecondary": "#8F9CAE",
+      "semanticDanger": "#E3432F"
+    }
+  },
+  "motion": {
+    "contract": "Spring-driven physics (inspired by AI Design Vault & GSAP MotionPath)",
+    "enterDurationMs": 420,
+    "scoreRollDurationMs": 320,
+    "radarPulseDurationMs": 1800,
+    "sixFireworkDurationMs": 1900,
+    "wicketShatterDurationMs": 1650
+  },
+  "shape": {
+    "cardRadius": 18,
+    "buttonRadius": 12,
+    "pillRadius": 999,
+    "borderWidth": 1
+  },
+  "typography": {
+    "style": "Wide bold display headers + tabular lining numerals for zero score jitter"
+  }
+}
