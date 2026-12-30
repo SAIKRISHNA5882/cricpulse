@@ -57,6 +57,7 @@ create table if not exists public.players (
   is_captain boolean not null default false,
   is_wicketkeeper boolean not null default false,
   avatar_color text not null default '#10B981',
+  avatar_url text,
   created_at timestamptz not null default now()
 );
 

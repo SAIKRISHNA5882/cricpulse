@@ -6,19 +6,18 @@ import '../../domain/models/ball_event.dart';
 import '../../domain/models/match_models.dart';
 import '../../domain/models/team_player.dart';
 import '../../domain/models/tournament_models.dart';
-import '../seed/seed_data.dart';
 import 'cricket_repository.dart';
 
 /// Zero-dependency Web offline repository backed by browser `localStorage`
 /// via `SharedPreferences`. Avoids legacy `sql.js` / external WASM requirements
 /// so Flutter Web works offline immediately with zero console errors.
 class WebLocalBackend implements CricketRepository {
-  static const _keyTeams = 'cricpulse_v3_teams';
-  static const _keyTournaments = 'cricpulse_v3_tournaments';
-  static const _keyMatches = 'cricpulse_v3_matches';
-  static const _keyInnings = 'cricpulse_v3_innings';
-  static const _keyBalls = 'cricpulse_v3_balls';
-  static const _keyPendingOutbox = 'cricpulse_v3_pending_outbox';
+  static const _keyTeams = 'cricpulse_v4_teams';
+  static const _keyTournaments = 'cricpulse_v4_tournaments';
+  static const _keyMatches = 'cricpulse_v4_matches';
+  static const _keyInnings = 'cricpulse_v4_innings';
+  static const _keyBalls = 'cricpulse_v4_balls';
+  static const _keyPendingOutbox = 'cricpulse_v4_pending_outbox';
 
   final _liveEvents = StreamController<BallEvent>.broadcast();
   final _pendingCountCtrl = StreamController<int>.broadcast();
@@ -38,36 +37,10 @@ class WebLocalBackend implements CricketRepository {
   Future<void> _ensureSeeded(SharedPreferences prefs) async {
     if (_initialized) return;
     _initialized = true;
-    if (prefs.containsKey(_keyMatches)) {
-      await _emitPendingCount(prefs);
-      return;
+    // Clean start: zero fake demo matches, teams, or tournaments.
+    if (!prefs.containsKey(_keyMatches)) {
+      await prefs.setStringList(_keyPendingOutbox, const []);
     }
-
-    final seed = SeedData.createInitialBundle();
-    await _saveList(
-      prefs,
-      _keyTeams,
-      seed.teams.map((t) => {
-            ...t.toJson(),
-            'players': t.players.map((p) => p.toJson()).toList(),
-          }).toList(),
-    );
-    await _saveList(
-      prefs,
-      _keyTournaments,
-      seed.tournaments.map((tr) => {
-            ...tr.toJson(),
-            'team_ids': tr.teamIds,
-            'team_groups': tr.teamGroups,
-          }).toList(),
-    );
-    await _saveList(
-        prefs, _keyMatches, seed.matches.map((m) => m.toJson()).toList());
-    await _saveList(
-        prefs, _keyInnings, seed.innings.map((i) => i.toJson()).toList());
-    await _saveList(prefs, _keyBalls,
-        seed.ballEvents.map((e) => e.copyWith(syncStatus: SyncStatus.synced).toJson()).toList());
-    await prefs.setStringList(_keyPendingOutbox, const []);
     await _emitPendingCount(prefs);
   }
 

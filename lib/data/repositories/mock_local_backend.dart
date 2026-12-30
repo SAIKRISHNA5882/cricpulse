@@ -4,47 +4,18 @@ import '../../domain/models/match_models.dart';
 import '../../domain/models/team_player.dart';
 import '../../domain/models/tournament_models.dart';
 import '../local/app_database.dart';
-import '../seed/seed_data.dart';
 import 'cricket_repository.dart';
 
-/// Offline-first repository backed by Drift SQLite/IndexedDB when
-/// `USE_MOCK_BACKEND=true`. Pre-seeds rich demo data on first launch.
+/// Offline-first repository backed by Drift SQLite when `USE_MOCK_BACKEND=true`.
+/// Starts 100% clean with zero fake demo matches or tournaments.
 class MockLocalBackend implements CricketRepository {
   MockLocalBackend(this._db);
 
   final AppDatabase _db;
   final _liveEvents = StreamController<BallEvent>.broadcast();
-  bool _initialized = false;
 
   Future<void> _ensureSeeded() async {
-    if (_initialized) return;
-    _initialized = true;
-    final existingMatches = await _db.getCollection('matches');
-    if (existingMatches.isNotEmpty) return;
-
-    final seed = SeedData.createInitialBundle();
-    for (final t in seed.teams) {
-      final map = t.toJson();
-      map['players'] = t.players.map((p) => p.toJson()).toList();
-      await _db.putDocument('teams', t.id, map);
-    }
-    for (final tr in seed.tournaments) {
-      final map = tr.toJson();
-      map['team_ids'] = tr.teamIds;
-      map['team_groups'] = tr.teamGroups;
-      await _db.putDocument('tournaments', tr.id, map);
-    }
-    for (final m in seed.matches) {
-      await _db.putDocument('matches', m.id, m.toJson());
-    }
-    for (final i in seed.innings) {
-      await _db.putDocument('innings', i.id, i.toJson());
-    }
-    for (final ev in seed.ballEvents) {
-      await _db.saveBallEventWithOutbox(ev);
-    }
-    // Seeded events start synced so sync badge shows clean state initially.
-    await _db.markOutboxSynced(seed.ballEvents.map((e) => e.eventUuid).toList());
+    // Clean start: zero fake demo data pre-loaded.
   }
 
   @override

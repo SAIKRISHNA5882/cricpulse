@@ -25,6 +25,11 @@ class AppConfig {
     defaultValue: 'https://cricpulse-852215792127.asia-southeast1.run.app',
   );
 
+  static const String cricketApiKey = String.fromEnvironment(
+    'CRICKET_API_KEY',
+    defaultValue: '',
+  );
+
   static bool get hasSupabaseCredentials =>
       supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
