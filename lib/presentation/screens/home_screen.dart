@@ -8,6 +8,7 @@ import '../../domain/engines/match_awards_calculator.dart';
 import '../../domain/models/match_models.dart';
 import '../providers/app_providers.dart';
 import '../widgets/app_shell.dart';
+import '../widgets/player_avatar.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -554,12 +555,13 @@ class _MatchCard extends StatelessWidget {
               const SizedBox(height: 6),
               Row(
                 children: [
-                  const Icon(
-                    Icons.emoji_events_rounded,
-                    size: 13,
-                    color: CricColors.coral,
+                  PlayerAvatar(
+                    name: mvp.playerName,
+                    avatarUrl: data.playerById(mvp.playerId)?.avatarUrl,
+                    radius: 10,
+                    highlight: true,
                   ),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       'MVP: ${mvp.playerName} (${mvp.teamShortName}) · ${mvp.detailLine}',

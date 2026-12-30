@@ -575,6 +575,11 @@ class _TournamentWizardScreenState
               ),
             );
           }),
+          const SizedBox(height: 6),
+          const Text(
+            'Tip: You can add player profile photos anytime on a player’s profile or award share card.',
+            style: TextStyle(fontSize: 11.5, color: CricColors.roseSand),
+          ),
         ],
         const SizedBox(height: 14),
 

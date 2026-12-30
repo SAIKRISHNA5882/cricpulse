@@ -32,6 +32,7 @@ class Player extends Equatable {
     this.isCaptain = false,
     this.isWicketKeeper = false,
     this.avatarColor = '#10B981',
+    this.avatarUrl,
   });
 
   final String id;
@@ -44,6 +45,8 @@ class Player extends Equatable {
   final bool isCaptain;
   final bool isWicketKeeper;
   final String avatarColor;
+  /// Optional photo URL or compact offline `data:image/...;base64,...` URI.
+  final String? avatarUrl;
 
   String get shortName {
     final parts = fullName.trim().split(RegExp(r'\s+'));
@@ -62,6 +65,8 @@ class Player extends Equatable {
     bool? isCaptain,
     bool? isWicketKeeper,
     String? avatarColor,
+    String? avatarUrl,
+    bool clearAvatarUrl = false,
   }) =>
       Player(
         id: id ?? this.id,
@@ -74,6 +79,7 @@ class Player extends Equatable {
         isCaptain: isCaptain ?? this.isCaptain,
         isWicketKeeper: isWicketKeeper ?? this.isWicketKeeper,
         avatarColor: avatarColor ?? this.avatarColor,
+        avatarUrl: clearAvatarUrl ? null : (avatarUrl ?? this.avatarUrl),
       );
 
   Map<String, dynamic> toJson() => {
@@ -87,6 +93,7 @@ class Player extends Equatable {
         'is_captain': isCaptain,
         'is_wicketkeeper': isWicketKeeper,
         'avatar_color': avatarColor,
+        if (avatarUrl != null && avatarUrl!.isNotEmpty) 'avatar_url': avatarUrl,
       };
 
   factory Player.fromJson(Map<String, dynamic> json) => Player(
@@ -106,6 +113,7 @@ class Player extends Equatable {
         isCaptain: json['is_captain'] as bool? ?? false,
         isWicketKeeper: json['is_wicketkeeper'] as bool? ?? false,
         avatarColor: json['avatar_color'] as String? ?? '#10B981',
+        avatarUrl: json['avatar_url'] as String?,
       );
 
   @override
@@ -120,6 +128,7 @@ class Player extends Equatable {
         isCaptain,
         isWicketKeeper,
         avatarColor,
+        avatarUrl,
       ];
 }
 

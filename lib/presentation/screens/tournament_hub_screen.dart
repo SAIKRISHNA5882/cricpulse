@@ -10,6 +10,8 @@ import '../../domain/engines/tournament_calculator.dart';
 import '../../domain/models/tournament_models.dart';
 import '../providers/app_providers.dart';
 import '../widgets/app_shell.dart';
+import '../widgets/player_avatar.dart';
+import '../widgets/social_award_card_dialog.dart';
 
 class TournamentHubScreen extends ConsumerWidget {
   const TournamentHubScreen({super.key, required this.tournamentId});
@@ -46,6 +48,14 @@ class TournamentHubScreen extends ConsumerWidget {
         final cmp = a.bowlingAverage.compareTo(b.bowlingAverage);
         if (cmp != 0) return cmp;
         return b.wickets.compareTo(a.wickets);
+      });
+    final bestBowlers = allStats.where((e) => e.ballsBowled > 0).toList()
+      ..sort((a, b) {
+        final w = b.wickets.compareTo(a.wickets);
+        if (w != 0) return w;
+        final ec = a.economy.compareTo(b.economy);
+        if (ec != 0) return ec;
+        return a.runsConceded.compareTo(b.runsConceded);
       });
 
     return DefaultTabController(
@@ -258,48 +268,125 @@ class TournamentHubScreen extends ConsumerWidget {
                     },
                   ),
 
-                  // TAB 3: Orange Cap, Purple Cap & MVP
+                  // TAB 3: Orange Cap, Purple Cap, MVP, Super Striker, Best Bowler & Best Avg
                   ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
                       _CapBoardCard(
                         title: 'Orange Cap — Most Runs',
+                        badgeLabel: 'Orange Cap',
                         color: CricColors.orangeCap,
                         icon: Icons.workspace_premium_rounded,
                         entries: orange.take(5).toList(),
-                        statBuilder: (e) => '${e.runs} runs (SR ${CricketFormatters.rate(e.strikeRate, decimals: 0)})',
+                        data: data,
+                        tournamentName: tournament.name,
+                        tournamentId: tournament.id,
+                        headlineBuilder: (e) => '${e.runs} runs',
+                        statBuilder: (e) =>
+                            '${e.runs} runs (SR ${CricketFormatters.rate(e.strikeRate, decimals: 0)})',
+                        chipsBuilder: (e) => [
+                          ('Matches', '${e.matches}'),
+                          ('4s / 6s', '${e.fours}/${e.sixes}'),
+                          ('SR', CricketFormatters.rate(e.strikeRate, decimals: 1)),
+                        ],
                       ),
                       const SizedBox(height: 14),
                       _CapBoardCard(
                         title: 'Purple Cap — Most Wickets',
+                        badgeLabel: 'Purple Cap',
                         color: CricColors.purpleCap,
                         icon: Icons.sports_baseball_rounded,
                         entries: purple.take(5).toList(),
-                        statBuilder: (e) => '${e.wickets} wkts (Econ ${CricketFormatters.rate(e.economy)})',
+                        data: data,
+                        tournamentName: tournament.name,
+                        tournamentId: tournament.id,
+                        headlineBuilder: (e) => '${e.wickets} wkts',
+                        statBuilder: (e) =>
+                            '${e.wickets} wkts (Econ ${CricketFormatters.rate(e.economy)})',
+                        chipsBuilder: (e) => [
+                          ('Matches', '${e.matches}'),
+                          ('Econ', CricketFormatters.rate(e.economy)),
+                          ('Avg', e.wickets == 0 ? '—' : e.bowlingAverage.toStringAsFixed(1)),
+                        ],
                       ),
                       const SizedBox(height: 14),
                       _CapBoardCard(
-                        title: 'MVP Leaderboard',
-                        color: CricColors.pitchGreen,
-                        icon: Icons.star_rounded,
+                        title: 'Tournament MVP',
+                        badgeLabel: 'Tournament MVP',
+                        color: CricColors.scarlet,
+                        icon: Icons.emoji_events_rounded,
                         entries: mvp.take(5).toList(),
+                        data: data,
+                        tournamentName: tournament.name,
+                        tournamentId: tournament.id,
+                        isHero: true,
+                        headlineBuilder: (e) => '${e.mvpPoints.toStringAsFixed(1)} pts',
                         statBuilder: (e) => '${e.mvpPoints.toStringAsFixed(1)} pts',
+                        chipsBuilder: (e) => [
+                          ('Runs', '${e.runs}'),
+                          ('Wkts', '${e.wickets}'),
+                          ('Catches', '${e.catches}'),
+                        ],
                       ),
                       const SizedBox(height: 14),
                       _CapBoardCard(
                         title: 'Super Striker — Highest Strike Rate',
+                        badgeLabel: 'Super Striker',
                         color: CricColors.coral,
                         icon: Icons.bolt_rounded,
                         entries: superStrikers.take(5).toList(),
-                        statBuilder: (e) => 'SR ${CricketFormatters.rate(e.strikeRate, decimals: 1)} (${e.runs}/${e.ballsFaced})',
+                        data: data,
+                        tournamentName: tournament.name,
+                        tournamentId: tournament.id,
+                        headlineBuilder: (e) =>
+                            'SR ${CricketFormatters.rate(e.strikeRate, decimals: 1)}',
+                        statBuilder: (e) =>
+                            'SR ${CricketFormatters.rate(e.strikeRate, decimals: 1)} (${e.runs}/${e.ballsFaced})',
+                        chipsBuilder: (e) => [
+                          ('Runs', '${e.runs}'),
+                          ('Balls', '${e.ballsFaced}'),
+                          ('6s', '${e.sixes}'),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      _CapBoardCard(
+                        title: 'Best Bowler — Impact & Economy',
+                        badgeLabel: 'Best Bowler',
+                        color: CricColors.coral,
+                        icon: Icons.whatshot_rounded,
+                        entries: bestBowlers.take(5).toList(),
+                        data: data,
+                        tournamentName: tournament.name,
+                        tournamentId: tournament.id,
+                        headlineBuilder: (e) =>
+                            '${e.wickets} wkts · ${CricketFormatters.rate(e.economy)}',
+                        statBuilder: (e) =>
+                            '${e.wickets} wkts · Econ ${CricketFormatters.rate(e.economy)}',
+                        chipsBuilder: (e) => [
+                          ('Wkts', '${e.wickets}'),
+                          ('Runs', '${e.runsConceded}'),
+                          ('Econ', CricketFormatters.rate(e.economy)),
+                        ],
                       ),
                       const SizedBox(height: 14),
                       _CapBoardCard(
                         title: 'Best Bowling Average',
+                        badgeLabel: 'Best Bowling Avg',
                         color: CricColors.roseSand,
                         icon: Icons.analytics_rounded,
                         entries: bestAvg.take(5).toList(),
-                        statBuilder: (e) => 'Avg ${e.bowlingAverage.toStringAsFixed(2)} (${e.wickets} wkts)',
+                        data: data,
+                        tournamentName: tournament.name,
+                        tournamentId: tournament.id,
+                        headlineBuilder: (e) =>
+                            'Avg ${e.bowlingAverage.toStringAsFixed(2)}',
+                        statBuilder: (e) =>
+                            'Avg ${e.bowlingAverage.toStringAsFixed(2)} (${e.wickets} wkts)',
+                        chipsBuilder: (e) => [
+                          ('Wkts', '${e.wickets}'),
+                          ('Runs', '${e.runsConceded}'),
+                          ('Econ', CricketFormatters.rate(e.economy)),
+                        ],
                       ),
                     ],
                   ),
@@ -316,17 +403,52 @@ class TournamentHubScreen extends ConsumerWidget {
 class _CapBoardCard extends StatelessWidget {
   const _CapBoardCard({
     required this.title,
+    required this.badgeLabel,
     required this.color,
     required this.icon,
     required this.entries,
+    required this.data,
+    required this.tournamentName,
+    required this.tournamentId,
+    required this.headlineBuilder,
     required this.statBuilder,
+    required this.chipsBuilder,
+    this.isHero = false,
   });
 
   final String title;
+  final String badgeLabel;
   final Color color;
   final IconData icon;
   final List<LeaderboardEntry> entries;
+  final AppDataState data;
+  final String tournamentName;
+  final String tournamentId;
+  final String Function(LeaderboardEntry) headlineBuilder;
   final String Function(LeaderboardEntry) statBuilder;
+  final List<(String, String)> Function(LeaderboardEntry) chipsBuilder;
+  final bool isHero;
+
+  void _shareEntry(BuildContext context, LeaderboardEntry e, int rank) {
+    showSocialAwardCardDialog(
+      context,
+      data: SocialAwardCardData(
+        playerId: e.playerId,
+        playerName: e.playerName,
+        teamShortName: e.teamShortName,
+        badgeLabel: rank == 1 ? badgeLabel : '$badgeLabel #$rank',
+        categoryLabel: 'Tournament',
+        headlineStat: headlineBuilder(e),
+        detailLine: statBuilder(e),
+        contextTitle: tournamentName,
+        subtitle: rank == 1 ? 'Current Tournament Leader' : 'Rank #$rank Leaderboard',
+        shareUrl: AppConfig.tournamentShareUrl(tournamentId),
+        icon: icon,
+        isHero: isHero || rank == 1,
+        statChips: chipsBuilder(e),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -340,41 +462,102 @@ class _CapBoardCard extends StatelessWidget {
               children: [
                 Icon(icon, color: color, size: 20),
                 const SizedBox(width: 8),
-                Text(title,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                if (entries.isNotEmpty)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    ),
+                    onPressed: () => _shareEntry(context, entries.first, 1),
+                    icon: const Icon(Icons.share_rounded, size: 14),
+                    label: const Text('Story', style: TextStyle(fontSize: 11.5)),
+                  ),
               ],
             ),
-            const Divider(height: 18),
+            const Divider(height: 16),
             if (entries.isEmpty)
               const Text('No stats recorded yet.')
             else
               ...List.generate(entries.length, (i) {
                 final e = entries[i];
+                final avatarUrl = data.playerById(e.playerId)?.avatarUrl;
                 return ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   onTap: () => context.push('/player/${e.playerId}'),
-                  leading: CircleAvatar(
-                    radius: 14,
-                    backgroundColor: color.withValues(alpha: i == 0 ? 0.9 : 0.2),
-                    child: Text(
-                      '${i + 1}',
-                      style: TextStyle(
-                        color: i == 0 ? Colors.white : color,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                      ),
+                  leading: SizedBox(
+                    width: 58,
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 18,
+                          child: Text(
+                            '${i + 1}',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: i == 0 ? color : CricColors.roseSand,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        PlayerAvatar(
+                          name: e.playerName,
+                          avatarUrl: avatarUrl,
+                          radius: 17,
+                          highlight: i == 0,
+                          ringColor: i == 0 ? color : CricColors.border,
+                        ),
+                      ],
                     ),
                   ),
-                  title: Text('${e.playerName} (${e.teamShortName})',
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                  trailing: Text(
-                    statBuilder(e),
-                    style: AppTheme.tabular.copyWith(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
-                      color: color,
-                    ),
+                  title: Text(
+                    '${e.playerName} (${e.teamShortName})',
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                  ),
+                  subtitle: i == 0
+                      ? Text(
+                          '${e.matches} match${e.matches == 1 ? '' : 'es'} · Leader',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: color.withValues(alpha: 0.9),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        )
+                      : null,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        statBuilder(e),
+                        style: AppTheme.tabular.copyWith(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 11.5,
+                          color: color,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        tooltip: 'Share Instagram Story Card',
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                        icon: const Icon(
+                          Icons.auto_awesome_rounded,
+                          size: 14,
+                          color: CricColors.roseSand,
+                        ),
+                        onPressed: () => _shareEntry(context, e, i + 1),
+                      ),
+                    ],
                   ),
                 );
               }),

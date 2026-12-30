@@ -1078,7 +1078,12 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                   style: TextStyle(fontSize: 11.5, color: CricColors.roseSand),
                 ),
                 const SizedBox(height: 12),
-                MatchAwardsCompactList(summary: awards),
+                MatchAwardsCompactList(
+                  summary: awards,
+                  matchTitle: match.title,
+                  matchId: match.id,
+                  resultSummary: match.resultSummary,
+                ),
               ],
             ),
           ),
@@ -1139,7 +1144,12 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  MatchAwardsCompactList(summary: awards),
+                  MatchAwardsCompactList(
+                    summary: awards,
+                    matchTitle: match.title,
+                    matchId: match.id,
+                    resultSummary: match.resultSummary,
+                  ),
                   const Divider(height: 20),
                 ],
                 const Text(

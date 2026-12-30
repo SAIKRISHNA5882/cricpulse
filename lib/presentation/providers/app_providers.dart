@@ -977,6 +977,35 @@ class AppDataNotifier extends Notifier<AppDataState> {
           .toList(),
     );
   }
+
+  /// Updates or clears a player's profile picture and persists the team record.
+  Future<void> updatePlayerAvatar({
+    required String playerId,
+    String? avatarUrl,
+    bool clear = false,
+  }) async {
+    Team? targetTeam;
+    for (final t in state.teams) {
+      if (t.players.any((p) => p.id == playerId)) {
+        targetTeam = t;
+        break;
+      }
+    }
+    if (targetTeam == null) return;
+
+    final updatedPlayers = targetTeam.players
+        .map((p) => p.id == playerId
+            ? p.copyWith(avatarUrl: avatarUrl, clearAvatarUrl: clear)
+            : p)
+        .toList();
+    final updatedTeam = targetTeam.copyWith(players: updatedPlayers);
+    await _repo.saveTeam(updatedTeam);
+    state = state.copyWith(
+      teams: state.teams
+          .map((t) => t.id == updatedTeam.id ? updatedTeam : t)
+          .toList(),
+    );
+  }
 }
 
 final appDataProvider =

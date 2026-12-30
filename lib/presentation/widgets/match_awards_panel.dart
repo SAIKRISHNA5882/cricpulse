@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/engines/match_awards_calculator.dart';
+import '../providers/app_providers.dart';
+import 'player_avatar.dart';
+import 'social_award_card_dialog.dart';
 
 IconData awardIcon(MatchAwardKind kind) => switch (kind) {
       MatchAwardKind.mvp => Icons.emoji_events_rounded,
@@ -12,6 +17,63 @@ IconData awardIcon(MatchAwardKind kind) => switch (kind) {
       MatchAwardKind.bestWicketTaker => Icons.whatshot_rounded,
       MatchAwardKind.bestBowlingAverage => Icons.analytics_rounded,
     };
+
+List<(String, String)> _buildStatChips(MatchPlayerStats? s, MatchAwardKind kind) {
+  if (s == null) return const [];
+  return switch (kind) {
+    MatchAwardKind.mvp => [
+        ('Runs', '${s.runs}(${s.ballsFaced})'),
+        ('Wickets', '${s.wickets}/${s.runsConceded}'),
+        ('Field', '${s.fieldingDismissals}'),
+      ],
+    MatchAwardKind.highestRunScorer => [
+        ('Runs', '${s.runs}${s.isOut ? '' : '*'}'),
+        ('Balls', '${s.ballsFaced}'),
+        ('SR', s.strikeRate.toStringAsFixed(1)),
+      ],
+    MatchAwardKind.superStriker => [
+        ('SR', s.strikeRate.toStringAsFixed(1)),
+        ('4s / 6s', '${s.fours}/${s.sixes}'),
+        ('Runs', '${s.runs}'),
+      ],
+    MatchAwardKind.bestBowler ||
+    MatchAwardKind.bestWicketTaker ||
+    MatchAwardKind.bestBowlingAverage => [
+        ('Figures', '${s.wickets}/${s.runsConceded}'),
+        ('Overs', s.oversText),
+        ('Econ', s.economy.toStringAsFixed(2)),
+      ],
+  };
+}
+
+SocialAwardCardData buildMatchAwardCardData({
+  required MatchAward award,
+  required MatchAwardsSummary summary,
+  String matchTitle = '',
+  String matchId = '',
+  String resultSummary = '',
+}) {
+  final pStats = summary.playerStats
+      .where((p) => p.playerId == award.playerId)
+      .firstOrNull;
+  return SocialAwardCardData(
+    playerId: award.playerId,
+    playerName: award.playerName,
+    teamShortName: award.teamShortName,
+    badgeLabel: award.kind.title,
+    categoryLabel: 'Match Award',
+    headlineStat: award.headlineStat,
+    detailLine: award.detailLine,
+    contextTitle: matchTitle,
+    subtitle: resultSummary,
+    shareUrl: matchId.isNotEmpty
+        ? AppConfig.matchShareUrl(matchId)
+        : AppConfig.publicWebBaseUrl,
+    icon: awardIcon(award.kind),
+    isHero: award.kind == MatchAwardKind.mvp,
+    statChips: _buildStatChips(pStats, award.kind),
+  );
+}
 
 /// Compact player award tag pill locked to Umbra Obsidian & Scarlet tones.
 class AwardTagPill extends StatelessWidget {
@@ -77,21 +139,27 @@ class AwardTagPill extends StatelessWidget {
   }
 }
 
-/// Full post-match Awards, Stats Summary, and Player Tags panel.
-class MatchAwardsPanel extends StatelessWidget {
+/// Full post-match Awards, Stats Summary, Profile Photos, Player Tags & Story Share Cards.
+class MatchAwardsPanel extends ConsumerWidget {
   const MatchAwardsPanel({
     super.key,
     required this.summary,
     this.isCompleted = false,
     this.resultSummary = '',
+    this.matchTitle = '',
+    this.matchId = '',
   });
 
   final MatchAwardsSummary summary;
   final bool isCompleted;
   final String resultSummary;
+  final String matchTitle;
+  final String matchId;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appData = ref.watch(appDataProvider);
+
     if (!summary.hasAnyAward) {
       return const Center(
         child: Padding(
@@ -117,6 +185,19 @@ class MatchAwardsPanel extends StatelessWidget {
     final bpo = t.ballsPerOver <= 0 ? 6 : t.ballsPerOver;
     final oversText = '${t.totalLegalBalls ~/ bpo}.${t.totalLegalBalls % bpo}';
 
+    void openShare(MatchAward award) {
+      showSocialAwardCardDialog(
+        context,
+        data: buildMatchAwardCardData(
+          award: award,
+          summary: summary,
+          matchTitle: matchTitle,
+          matchId: matchId,
+          resultSummary: resultSummary,
+        ),
+      );
+    }
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -141,6 +222,16 @@ class MatchAwardsPanel extends StatelessWidget {
                 ),
               ),
             ),
+            if (summary.mvp != null)
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: () => openShare(summary.mvp!),
+                icon: const Icon(Icons.share_rounded, size: 14),
+                label: const Text('Story Card', style: TextStyle(fontSize: 11.5)),
+              ),
           ],
         ),
         if (resultSummary.isNotEmpty) ...[
@@ -157,7 +248,12 @@ class MatchAwardsPanel extends StatelessWidget {
         const SizedBox(height: 14),
 
         // Hero MVP Card
-        if (summary.mvp != null) _MvpHeroCard(award: summary.mvp!),
+        if (summary.mvp != null)
+          _MvpHeroCard(
+            award: summary.mvp!,
+            avatarUrl: appData.playerById(summary.mvp!.playerId)?.avatarUrl,
+            onShare: () => openShare(summary.mvp!),
+          ),
         const SizedBox(height: 14),
 
         // Grid of the 5 key match awards
@@ -172,7 +268,12 @@ class MatchAwardsPanel extends StatelessWidget {
               children: secondaryAwards
                   .map((award) => SizedBox(
                         width: cardWidth,
-                        child: _AwardCard(award: award),
+                        child: _AwardCard(
+                          award: award,
+                          avatarUrl:
+                              appData.playerById(award.playerId)?.avatarUrl,
+                          onShare: () => openShare(award),
+                        ),
                       ))
                   .toList(),
             );
@@ -233,6 +334,11 @@ class MatchAwardsPanel extends StatelessWidget {
                     color: CricColors.roseSand,
                   ),
                 ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Tap any player to view stats or add their profile photo.',
+                  style: TextStyle(fontSize: 11, color: CricColors.roseSand),
+                ),
                 const SizedBox(height: 10),
                 ...summary.playerStats
                     .where((p) =>
@@ -243,6 +349,7 @@ class MatchAwardsPanel extends StatelessWidget {
                         p.fieldingDismissals > 0)
                     .map((p) {
                   final tags = summary.tagsForPlayer(p.playerId);
+                  final avatarUrl = appData.playerById(p.playerId)?.avatarUrl;
                   return InkWell(
                     borderRadius: BorderRadius.circular(12),
                     onTap: () => context.push('/player/${p.playerId}'),
@@ -263,72 +370,87 @@ class MatchAwardsPanel extends StatelessWidget {
                               : CricColors.border,
                         ),
                       ),
-                      child: Column(
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  '${p.playerName} (${p.teamShortName})',
-                                  style: const TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: CricColors.ivory,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                '${p.mvpPoints.toStringAsFixed(1)} pts',
-                                style: AppTheme.tabular.copyWith(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w900,
-                                  color: CricColors.coral,
-                                ),
-                              ),
-                            ],
+                          PlayerAvatar(
+                            name: p.playerName,
+                            avatarUrl: avatarUrl,
+                            radius: 20,
+                            highlight: tags.contains(MatchAwardKind.mvp),
                           ),
-                          const SizedBox(height: 4),
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 4,
-                            children: [
-                              if (p.ballsFaced > 0 || p.runs > 0)
-                                Text(
-                                  'Bat: ${p.runs}(${p.ballsFaced}) · SR ${p.strikeRate.toStringAsFixed(1)}',
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    color: CricColors.roseSand,
-                                  ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${p.playerName} (${p.teamShortName})',
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: CricColors.ivory,
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      '${p.mvpPoints.toStringAsFixed(1)} pts',
+                                      style: AppTheme.tabular.copyWith(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w900,
+                                        color: CricColors.coral,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              if (p.legalBallsBowled > 0 || p.wickets > 0)
-                                Text(
-                                  'Bowl: ${p.wickets}/${p.runsConceded} (${p.oversText} ov · Econ ${p.economy.toStringAsFixed(2)})',
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    color: CricColors.roseSand,
-                                  ),
+                                const SizedBox(height: 3),
+                                Wrap(
+                                  spacing: 12,
+                                  runSpacing: 4,
+                                  children: [
+                                    if (p.ballsFaced > 0 || p.runs > 0)
+                                      Text(
+                                        'Bat: ${p.runs}(${p.ballsFaced}) · SR ${p.strikeRate.toStringAsFixed(1)}',
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: CricColors.roseSand,
+                                        ),
+                                      ),
+                                    if (p.legalBallsBowled > 0 || p.wickets > 0)
+                                      Text(
+                                        'Bowl: ${p.wickets}/${p.runsConceded} (${p.oversText} ov · Econ ${p.economy.toStringAsFixed(2)})',
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: CricColors.roseSand,
+                                        ),
+                                      ),
+                                    if (p.fieldingDismissals > 0)
+                                      Text(
+                                        'Field: ${p.fieldingDismissals}',
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: CricColors.roseSand,
+                                        ),
+                                      ),
+                                  ],
                                 ),
-                              if (p.fieldingDismissals > 0)
-                                Text(
-                                  'Field: ${p.fieldingDismissals}',
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    color: CricColors.roseSand,
+                                if (tags.isNotEmpty) ...[
+                                  const SizedBox(height: 7),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 5,
+                                    children: tags
+                                        .map((k) =>
+                                            AwardTagPill(kind: k, compact: true))
+                                        .toList(),
                                   ),
-                                ),
-                            ],
-                          ),
-                          if (tags.isNotEmpty) ...[
-                            const SizedBox(height: 7),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 5,
-                              children: tags
-                                  .map((k) => AwardTagPill(kind: k, compact: true))
-                                  .toList(),
+                                ],
+                              ],
                             ),
-                          ],
+                          ),
                         ],
                       ),
                     ),
@@ -344,16 +466,23 @@ class MatchAwardsPanel extends StatelessWidget {
 }
 
 /// Compact list of the 6 match awards for dialogs (Completion Popup & Finish/Lock Sign-Off).
-class MatchAwardsCompactList extends StatelessWidget {
+class MatchAwardsCompactList extends ConsumerWidget {
   const MatchAwardsCompactList({
     super.key,
     required this.summary,
+    this.matchTitle = '',
+    this.matchId = '',
+    this.resultSummary = '',
   });
 
   final MatchAwardsSummary summary;
+  final String matchTitle;
+  final String matchId;
+  final String resultSummary;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appData = ref.watch(appDataProvider);
     final awards = summary.allAwards;
     if (awards.isEmpty) {
       return const Text(
@@ -366,9 +495,10 @@ class MatchAwardsCompactList extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: awards.map((a) {
         final isMvp = a.kind == MatchAwardKind.mvp;
+        final avatarUrl = appData.playerById(a.playerId)?.avatarUrl;
         return Container(
           margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: isMvp
                 ? CricColors.scarlet.withValues(alpha: 0.16)
@@ -382,33 +512,38 @@ class MatchAwardsCompactList extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: isMvp
-                      ? CricColors.scarlet.withValues(alpha: 0.3)
-                      : CricColors.card,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  awardIcon(a.kind),
-                  size: 18,
-                  color: isMvp ? CricColors.ivory : CricColors.coral,
-                ),
+              PlayerAvatar(
+                name: a.playerName,
+                avatarUrl: avatarUrl,
+                radius: isMvp ? 22 : 18,
+                highlight: isMvp,
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      a.kind.title.toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.7,
-                        color: isMvp ? CricColors.coral : CricColors.roseSand,
-                      ),
+                    Row(
+                      children: [
+                        Icon(
+                          awardIcon(a.kind),
+                          size: 11,
+                          color: isMvp ? CricColors.coral : CricColors.roseSand,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            a.kind.title.toUpperCase(),
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.6,
+                              color: isMvp ? CricColors.coral : CricColors.roseSand,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 1),
                     Text(
@@ -431,14 +566,40 @@ class MatchAwardsCompactList extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Text(
-                a.headlineStat,
-                style: AppTheme.tabular.copyWith(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w900,
-                  color: isMvp ? CricColors.ivory : CricColors.coral,
-                ),
+              const SizedBox(width: 6),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    a.headlineStat,
+                    style: AppTheme.tabular.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      color: isMvp ? CricColors.ivory : CricColors.coral,
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                    tooltip: 'Create Instagram Story Card',
+                    icon: const Icon(
+                      Icons.share_rounded,
+                      size: 15,
+                      color: CricColors.roseSand,
+                    ),
+                    onPressed: () => showSocialAwardCardDialog(
+                      context,
+                      data: buildMatchAwardCardData(
+                        award: a,
+                        summary: summary,
+                        matchTitle: matchTitle,
+                        matchId: matchId,
+                        resultSummary: resultSummary,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -449,9 +610,15 @@ class MatchAwardsCompactList extends StatelessWidget {
 }
 
 class _MvpHeroCard extends StatelessWidget {
-  const _MvpHeroCard({required this.award});
+  const _MvpHeroCard({
+    required this.award,
+    required this.avatarUrl,
+    required this.onShare,
+  });
 
   final MatchAward award;
+  final String? avatarUrl;
+  final VoidCallback onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -460,7 +627,7 @@ class _MvpHeroCard extends StatelessWidget {
       onTap: () => context.push('/player/${award.playerId}'),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
           gradient: LinearGradient(
@@ -476,74 +643,96 @@ class _MvpHeroCard extends StatelessWidget {
             width: 1.4,
           ),
         ),
-        child: Row(
+        child: Column(
           children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: CricColors.scarlet.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: CricColors.coral.withValues(alpha: 0.6)),
-              ),
-              child: const Icon(
-                Icons.emoji_events_rounded,
-                size: 32,
-                color: CricColors.ivory,
-              ),
+            Row(
+              children: [
+                PlayerAvatar(
+                  name: award.playerName,
+                  avatarUrl: avatarUrl,
+                  radius: 34,
+                  highlight: true,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.emoji_events_rounded,
+                            size: 14,
+                            color: CricColors.coral,
+                          ),
+                          SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              'MVP · PLAYER OF THE MATCH',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.0,
+                                color: CricColors.coral,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${award.playerName} (${award.teamShortName})',
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w900,
+                          color: CricColors.ivory,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        award.detailLine.isNotEmpty
+                            ? award.detailLine
+                            : 'Top all-round impact in the match',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: CricColors.roseSand,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'MVP · PLAYER OF THE MATCH',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.1,
-                      color: CricColors.coral,
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: CricColors.canvas.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: CricColors.scarlet.withValues(alpha: 0.6),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${award.playerName} (${award.teamShortName})',
-                    style: const TextStyle(
-                      fontSize: 20,
+                  child: Text(
+                    award.headlineStat,
+                    style: AppTheme.tabular.copyWith(
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w900,
                       color: CricColors.ivory,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    award.detailLine.isNotEmpty
-                        ? award.detailLine
-                        : 'Top all-round impact in the match',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: CricColors.roseSand,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: CricColors.canvas.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: CricColors.scarlet.withValues(alpha: 0.6)),
-              ),
-              child: Text(
-                award.headlineStat,
-                style: AppTheme.tabular.copyWith(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w900,
-                  color: CricColors.ivory,
                 ),
-              ),
+                const Spacer(),
+                OutlinedButton.icon(
+                  onPressed: onShare,
+                  icon: const Icon(Icons.auto_awesome_rounded, size: 15),
+                  label: const Text('Share Instagram Card', style: TextStyle(fontSize: 12)),
+                ),
+              ],
             ),
           ],
         ),
@@ -553,9 +742,15 @@ class _MvpHeroCard extends StatelessWidget {
 }
 
 class _AwardCard extends StatelessWidget {
-  const _AwardCard({required this.award});
+  const _AwardCard({
+    required this.award,
+    required this.avatarUrl,
+    required this.onShare,
+  });
 
   final MatchAward award;
+  final String? avatarUrl;
+  final VoidCallback onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -563,7 +758,7 @@ class _AwardCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       onTap: () => context.push('/player/${award.playerId}'),
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
           color: CricColors.card,
           borderRadius: BorderRadius.circular(16),
@@ -571,39 +766,42 @@ class _AwardCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: CricColors.elevated,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: CricColors.coral.withValues(alpha: 0.35)),
-              ),
-              child: Icon(
-                awardIcon(award.kind),
-                size: 20,
-                color: CricColors.coral,
-              ),
+            PlayerAvatar(
+              name: award.playerName,
+              avatarUrl: avatarUrl,
+              radius: 23,
+              highlight: true,
+              ringColor: CricColors.coral.withValues(alpha: 0.6),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 11),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    award.kind.title.toUpperCase(),
-                    style: const TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.8,
-                      color: CricColors.roseSand,
-                    ),
+                  Row(
+                    children: [
+                      Icon(awardIcon(award.kind), size: 11, color: CricColors.coral),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          award.kind.title.toUpperCase(),
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 9.2,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.7,
+                            color: CricColors.roseSand,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 2),
                   Text(
                     '${award.playerName} (${award.teamShortName})',
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 14.5,
+                      fontSize: 14,
                       fontWeight: FontWeight.w800,
                       color: CricColors.ivory,
                     ),
@@ -620,14 +818,31 @@ class _AwardCard extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            Text(
-              award.headlineStat,
-              style: AppTheme.tabular.copyWith(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w900,
-                color: CricColors.coral,
-              ),
+            const SizedBox(width: 6),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  award.headlineStat,
+                  style: AppTheme.tabular.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    color: CricColors.coral,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Share Card for Instagram / WhatsApp',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                  icon: const Icon(
+                    Icons.share_rounded,
+                    size: 16,
+                    color: CricColors.roseSand,
+                  ),
+                  onPressed: onShare,
+                ),
+              ],
             ),
           ],
         ),

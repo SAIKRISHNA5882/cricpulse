@@ -2,17 +2,44 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/avatar_helper.dart';
 import '../../core/utils/cricket_formatters.dart';
 import '../../domain/models/ball_event.dart';
 import '../../domain/models/scorecard_models.dart';
 import '../providers/app_providers.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/cricket_charts.dart';
+import '../widgets/player_avatar.dart';
 
 class PlayerStatsScreen extends ConsumerWidget {
   const PlayerStatsScreen({super.key, required this.playerId});
 
   final String playerId;
+
+  Future<void> _pickPhoto(BuildContext context, WidgetRef ref) async {
+    try {
+      final dataUrl = await AvatarHelper.pickPhotoAsDataUrl();
+      if (dataUrl != null) {
+        await ref.read(appDataProvider.notifier).updatePlayerAvatar(
+              playerId: playerId,
+              avatarUrl: dataUrl,
+            );
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Profile picture saved! It now shows on awards & share cards.'),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not pick photo: $e')),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -37,6 +64,8 @@ class PlayerStatsScreen extends ConsumerWidget {
             ))
         .toList();
 
+    final hasPhoto = player?.avatarUrl != null && player!.avatarUrl!.isNotEmpty;
+
     return AppShell(
       title: player?.fullName ?? 'Player Profile',
       showBack: true,
@@ -49,41 +78,91 @@ class PlayerStatsScreen extends ConsumerWidget {
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(20),
-                    child: Row(
+                    child: Column(
                       children: [
-                        CircleAvatar(
-                          radius: 30,
-                          backgroundColor: AppTheme.parseHex(player.avatarColor),
-                          child: Text(
-                            CricketFormatters.initials(player.fullName),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w900,
+                        Row(
+                          children: [
+                            PlayerAvatar(
+                              name: player.fullName,
+                              avatarUrl: player.avatarUrl,
+                              radius: 38,
+                              highlight: true,
+                              showEditBadge: true,
+                              onTap: () => _pickPhoto(context, ref),
                             ),
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(player.fullName,
-                                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-                              Text(
-                                '#${player.jerseyNumber} · ${player.role.name.toUpperCase()} · ${player.bowlingStyle}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    player.fullName,
+                                    style: const TextStyle(
+                                      fontSize: 21,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '#${player.jerseyNumber} · ${player.role.name.toUpperCase()} · ${player.bowlingStyle}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: 0.7),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (entry != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: CricColors.scarlet.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: CricColors.scarlet.withValues(alpha: 0.6),
+                                  ),
+                                ),
+                                child: Text(
+                                  '${entry.mvpPoints.toStringAsFixed(1)} MVP',
+                                  style: AppTheme.tabular.copyWith(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w900,
+                                    color: CricColors.ivory,
+                                  ),
                                 ),
                               ),
-                            ],
-                          ),
+                          ],
                         ),
-                        if (entry != null)
-                          Chip(
-                            label: Text('${entry.mvpPoints.toStringAsFixed(1)} MVP'),
-                          ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () => _pickPhoto(context, ref),
+                              icon: const Icon(Icons.add_a_photo_rounded, size: 15),
+                              label: Text(hasPhoto ? 'Change Photo' : 'Add Profile Photo'),
+                            ),
+                            if (hasPhoto) ...[
+                              const SizedBox(width: 8),
+                              TextButton.icon(
+                                onPressed: () => ref
+                                    .read(appDataProvider.notifier)
+                                    .updatePlayerAvatar(
+                                      playerId: playerId,
+                                      clear: true,
+                                    ),
+                                icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                                label: const Text('Remove'),
+                              ),
+                            ],
+                          ],
+                        ),
                       ],
                     ),
                   ),

@@ -37,6 +37,10 @@
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a player profile picture to display on awards, leaderboards, and shareable story cards.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a player profile picture to display on awards, leaderboards, and shareable story cards.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

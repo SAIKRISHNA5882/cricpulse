@@ -15,6 +15,7 @@ import '../widgets/app_shell.dart';
 import '../widgets/ball_chip.dart';
 import '../widgets/cricket_charts.dart';
 import '../widgets/match_awards_panel.dart';
+import '../widgets/player_avatar.dart';
 
 class MatchCenterScreen extends ConsumerWidget {
   const MatchCenterScreen({super.key, required this.matchId});
@@ -266,12 +267,15 @@ class MatchCenterScreen extends ConsumerWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
-                              Icons.emoji_events_rounded,
-                              size: 15,
-                              color: CricColors.coral,
+                            PlayerAvatar(
+                              name: awards.mvp!.playerName,
+                              avatarUrl: data
+                                  .playerById(awards.mvp!.playerId)
+                                  ?.avatarUrl,
+                              radius: 12,
+                              highlight: true,
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 7),
                             Flexible(
                               child: Text(
                                 'MVP: ${awards.mvp!.playerName} (${awards.mvp!.teamShortName}) · ${awards.mvp!.detailLine}',
@@ -364,6 +368,8 @@ class MatchCenterScreen extends ConsumerWidget {
                     summary: awards,
                     isCompleted: match.status == MatchStatus.completed,
                     resultSummary: match.resultSummary,
+                    matchTitle: match.title,
+                    matchId: match.id,
                   ),
 
                   // TAB 4: Analytics (Manhattan, Worm, Wagon Wheel, Pitch Map)
