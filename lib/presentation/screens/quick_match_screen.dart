@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../domain/models/match_models.dart';
 import '../../domain/models/match_rules_config.dart';
+import '../../domain/models/team_player.dart';
 import '../providers/app_providers.dart';
 import '../widgets/app_shell.dart';
+
+const _uuid = Uuid();
 
 class QuickMatchScreen extends ConsumerStatefulWidget {
   const QuickMatchScreen({super.key});
@@ -16,41 +20,89 @@ class QuickMatchScreen extends ConsumerStatefulWidget {
 }
 
 class _QuickMatchScreenState extends ConsumerState<QuickMatchScreen> {
-  MatchPresetType _preset = MatchPresetType.t20;
-  MatchRulesConfig _rules = MatchRulesConfig.t20();
-  String? _teamAId;
-  String? _teamBId;
+  final _teamANameCtrl = TextEditingController();
+  final _teamAPlayersCtrl = TextEditingController();
+  final _teamBNameCtrl = TextEditingController();
+  final _teamBPlayersCtrl = TextEditingController();
+  final _venueCtrl = TextEditingController(text: 'Local Cricket Ground');
+
+  int _overs = 10;
+  String _style = 'tennis'; // box | tennis | normal
   bool _tossWinnerIsA = true;
   TossDecision _tossDecision = TossDecision.bat;
-  final _venueCtrl = TextEditingController(text: 'Central Turf Arena');
+  bool _useCustomTeams = true;
+  String? _existingTeamAId;
+  String? _existingTeamBId;
 
   @override
   void dispose() {
+    _teamANameCtrl.dispose();
+    _teamAPlayersCtrl.dispose();
+    _teamBNameCtrl.dispose();
+    _teamBPlayersCtrl.dispose();
     _venueCtrl.dispose();
     super.dispose();
   }
 
-  void _applyPreset(MatchPresetType preset) {
-    setState(() {
-      _preset = preset;
-      _rules = MatchRulesConfig.fromPreset(preset);
-    });
+  Team _buildCustomTeam(String rawName, String rawPlayers, String colorHex) {
+    final name = rawName.trim();
+    final id = _uuid.v4();
+    final parts = rawPlayers
+        .split(RegExp(r'[,\n]+'))
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final names = parts.length >= 2
+        ? parts
+        : [
+            ...parts,
+            for (var i = parts.length + 1; i <= 7; i++) '$name Player $i',
+          ];
+
+    final short = name.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+    final shortName = short.isEmpty
+        ? 'TM'
+        : short.substring(0, short.length >= 3 ? 3 : short.length);
+
+    return Team(
+      id: id,
+      name: name,
+      shortName: shortName,
+      city: _venueCtrl.text.trim(),
+      primaryColor: colorHex,
+      players: List.generate(
+        names.length,
+        (i) => Player(
+          id: _uuid.v4(),
+          teamId: id,
+          fullName: names[i],
+          jerseyNumber: i + 1,
+          isCaptain: i == 0,
+          role: i == 0
+              ? PlayerRole.batter
+              : i >= names.length - 2
+                  ? PlayerRole.bowler
+                  : PlayerRole.allRounder,
+          avatarColor: colorHex,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final data = ref.watch(appDataProvider);
-    final teams = data.teams;
-    final teamA = teams.isNotEmpty
-        ? teams.firstWhere((t) => t.id == _teamAId, orElse: () => teams.first)
+    final teams = ref.watch(appDataProvider).teams;
+
+    final existingA = teams.isNotEmpty
+        ? teams.firstWhere((t) => t.id == _existingTeamAId, orElse: () => teams.first)
         : null;
-    final teamB = teams.length > 1
-        ? teams.firstWhere((t) => t.id == _teamBId,
-            orElse: () => teams.firstWhere((t) => t.id != teamA?.id))
+    final existingB = teams.length > 1
+        ? teams.firstWhere((t) => t.id == _existingTeamBId,
+            orElse: () => teams.firstWhere((t) => t.id != existingA?.id))
         : null;
 
     return AppShell(
-      title: 'Quick Match Setup',
+      title: 'Quick Match',
       showBack: true,
       maxWidth: 780,
       body: ListView(
@@ -62,28 +114,129 @@ class _QuickMatchScreenState extends ConsumerState<QuickMatchScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    '1. Choose Format Preset',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  const Text('1. Choose Teams',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Type New Team Names'),
+                        selected: _useCustomTeams,
+                        onSelected: (_) => setState(() => _useCustomTeams = true),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Pick Saved Teams'),
+                        selected: !_useCustomTeams,
+                        onSelected: (_) => setState(() => _useCustomTeams = false),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  if (_useCustomTeams) ...[
+                    TextField(
+                      controller: _teamANameCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Team 1 Name (e.g. Tigers XI)',
+                        prefixIcon: Icon(Icons.groups_rounded, color: CricColors.royalBlue),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _teamAPlayersCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Team 1 Players (comma separated, optional)',
+                        hintText: 'Ravi, Suresh, Kiran, Vijay, Raju, Manoj',
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _teamBNameCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Team 2 Name (e.g. Super Kings)',
+                        prefixIcon: Icon(Icons.groups_rounded, color: CricColors.pitchGreen),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _teamBPlayersCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Team 2 Players (comma separated, optional)',
+                        hintText: 'Sai, Mahesh, Ganesh, Anil, Prakash, Prasad',
+                      ),
+                    ),
+                  ] else ...[
+                    DropdownButtonFormField<String>(
+                      initialValue: existingA?.id,
+                      decoration: const InputDecoration(labelText: 'Team 1'),
+                      items: teams
+                          .map((t) => DropdownMenuItem(value: t.id, child: Text(t.name)))
+                          .toList(),
+                      onChanged: (v) => setState(() => _existingTeamAId = v),
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: existingB?.id,
+                      decoration: const InputDecoration(labelText: 'Team 2'),
+                      items: teams
+                          .map((t) => DropdownMenuItem(value: t.id, child: Text(t.name)))
+                          .toList(),
+                      onChanged: (v) => setState(() => _existingTeamBId = v),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _venueCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Ground / Place',
+                      prefixIcon: Icon(Icons.location_on_rounded, color: CricColors.saffron),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('2. Overs & Match Style',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [4, 6, 8, 10, 12, 15, 20, 50]
+                        .map((ov) => ChoiceChip(
+                              label: Text('$ov Overs'),
+                              selected: _overs == ov,
+                              onSelected: (_) => setState(() => _overs = ov),
+                            ))
+                        .toList(),
                   ),
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final p in [
-                        (MatchPresetType.boxTurf, 'Box / Turf'),
-                        (MatchPresetType.tapeBall, 'Tape-Ball'),
-                        (MatchPresetType.t20, 'T20'),
-                        (MatchPresetType.odi, 'ODI 50 Ov'),
-                        (MatchPresetType.multiDayTest, 'Multi-Day / Test'),
-                        (MatchPresetType.custom, 'Custom'),
-                      ])
-                        ChoiceChip(
-                          label: Text(p.$2),
-                          selected: _preset == p.$1,
-                          onSelected: (_) => _applyPreset(p.$1),
-                        ),
+                      ChoiceChip(
+                        label: const Text('Gully / Box Cricket'),
+                        selected: _style == 'box',
+                        onSelected: (_) => setState(() => _style = 'box'),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Tennis Ball'),
+                        selected: _style == 'tennis',
+                        onSelected: (_) => setState(() => _style = 'tennis'),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Regular Cricket'),
+                        selected: _style == 'normal',
+                        onSelected: (_) => setState(() => _style = 'normal'),
+                      ),
                     ],
                   ),
                 ],
@@ -97,73 +250,39 @@ class _QuickMatchScreenState extends ConsumerState<QuickMatchScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    '2. Teams, Venue & Toss',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: teamA?.id,
-                          decoration: const InputDecoration(labelText: 'Team A'),
-                          items: teams
-                              .map((t) => DropdownMenuItem(value: t.id, child: Text(t.name)))
-                              .toList(),
-                          onChanged: (v) => setState(() => _teamAId = v),
-                        ),
-                      ),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 10),
-                        child: Text('VS', style: TextStyle(fontWeight: FontWeight.w900)),
-                      ),
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: teamB?.id,
-                          decoration: const InputDecoration(labelText: 'Team B'),
-                          items: teams
-                              .map((t) => DropdownMenuItem(value: t.id, child: Text(t.name)))
-                              .toList(),
-                          onChanged: (v) => setState(() => _teamBId = v),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _venueCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Ground / Turf Venue',
-                      prefixIcon: Icon(Icons.location_on_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
+                  const Text('3. Toss',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Text('Toss:', style: TextStyle(fontWeight: FontWeight.w700)),
                       ChoiceChip(
-                        label: Text(teamA?.shortName ?? 'Team A'),
+                        label: Text(_useCustomTeams
+                            ? (_teamANameCtrl.text.trim().isEmpty
+                                ? 'Team 1'
+                                : _teamANameCtrl.text.trim())
+                            : (existingA?.name ?? 'Team 1')),
                         selected: _tossWinnerIsA,
                         onSelected: (_) => setState(() => _tossWinnerIsA = true),
                       ),
                       ChoiceChip(
-                        label: Text(teamB?.shortName ?? 'Team B'),
+                        label: Text(_useCustomTeams
+                            ? (_teamBNameCtrl.text.trim().isEmpty
+                                ? 'Team 2'
+                                : _teamBNameCtrl.text.trim())
+                            : (existingB?.name ?? 'Team 2')),
                         selected: !_tossWinnerIsA,
                         onSelected: (_) => setState(() => _tossWinnerIsA = false),
                       ),
                       const SizedBox(width: 8),
-                      const Text('Elected:', style: TextStyle(fontWeight: FontWeight.w700)),
                       ChoiceChip(
-                        label: const Text('Bat First'),
+                        label: const Text('Batting First'),
                         selected: _tossDecision == TossDecision.bat,
                         onSelected: (_) => setState(() => _tossDecision = TossDecision.bat),
                       ),
                       ChoiceChip(
-                        label: const Text('Bowl First'),
+                        label: const Text('Bowling First'),
                         selected: _tossDecision == TossDecision.bowl,
                         onSelected: (_) => setState(() => _tossDecision = TossDecision.bowl),
                       ),
@@ -173,158 +292,66 @@ class _QuickMatchScreenState extends ConsumerState<QuickMatchScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 14),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    '3. MatchRulesConfig Overrides',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 10),
-                  _RuleSlider(
-                    label: 'Overs per Innings',
-                    value: _rules.oversPerInnings,
-                    min: 1,
-                    max: 90,
-                    onChanged: (v) => setState(() => _rules = _rules.copyWith(oversPerInnings: v)),
-                  ),
-                  _RuleSlider(
-                    label: 'Players per Team',
-                    value: _rules.playersPerTeam,
-                    min: 6,
-                    max: 11,
-                    onChanged: (v) => setState(() => _rules = _rules.copyWith(playersPerTeam: v)),
-                  ),
-                  _RuleSlider(
-                    label: 'Max Overs per Bowler (0 = Unlimited)',
-                    value: _rules.maxOversPerBowler,
-                    min: 0,
-                    max: 15,
-                    onChanged: (v) => setState(() => _rules = _rules.copyWith(maxOversPerBowler: v)),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      FilterChip(
-                        label: const Text('Last-Man Batting'),
-                        selected: _rules.allowLastManBatting,
-                        onSelected: (v) =>
-                            setState(() => _rules = _rules.copyWith(allowLastManBatting: v)),
-                      ),
-                      FilterChip(
-                        label: const Text('1-Pitch Catch'),
-                        selected: _rules.allowOnePitchCatch,
-                        onSelected: (v) =>
-                            setState(() => _rules = _rules.copyWith(allowOnePitchCatch: v)),
-                      ),
-                      FilterChip(
-                        label: const Text('Wall Runs (+2)'),
-                        selected: _rules.allowWallRuns,
-                        onSelected: (v) =>
-                            setState(() => _rules = _rules.copyWith(allowWallRuns: v)),
-                      ),
-                      FilterChip(
-                        label: const Text('Declarations'),
-                        selected: _rules.allowDeclarations,
-                        onSelected: (v) =>
-                            setState(() => _rules = _rules.copyWith(allowDeclarations: v)),
-                      ),
-                      FilterChip(
-                        label: Text(
-                          'Free Hit: ${_rules.freeHitRule == FreeHitRule.allNoBalls ? "All NB" : _rules.freeHitRule == FreeHitRule.footNoBallsOnly ? "Foot NB" : "Off"}',
-                        ),
-                        selected: _rules.freeHitRule != FreeHitRule.none,
-                        onSelected: (_) {
-                          final next = switch (_rules.freeHitRule) {
-                            FreeHitRule.allNoBalls => FreeHitRule.footNoBallsOnly,
-                            FreeHitRule.footNoBallsOnly => FreeHitRule.none,
-                            FreeHitRule.none => FreeHitRule.allNoBalls,
-                          };
-                          setState(() => _rules = _rules.copyWith(freeHitRule: next));
-                        },
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
           const SizedBox(height: 20),
           SizedBox(
-            height: 52,
+            height: 54,
             child: FilledButton.icon(
-              onPressed: (teamA == null || teamB == null || teamA.id == teamB.id)
-                  ? null
-                  : () async {
-                      final match = await ref.read(appDataProvider.notifier).createQuickMatch(
-                            teamA: teamA,
-                            teamB: teamB,
-                            rules: _rules,
-                            venue: _venueCtrl.text,
-                            tossWinnerId: _tossWinnerIsA ? teamA.id : teamB.id,
-                            tossDecision: _tossDecision,
-                          );
-                      if (context.mounted) context.go('/score/${match.id}');
-                    },
+              style: FilledButton.styleFrom(backgroundColor: CricColors.pitchGreen),
+              onPressed: () async {
+                Team? tA;
+                Team? tB;
+                if (_useCustomTeams) {
+                  if (_teamANameCtrl.text.trim().isEmpty ||
+                      _teamBNameCtrl.text.trim().isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Please enter both Team 1 and Team 2 names.')),
+                    );
+                    return;
+                  }
+                  tA = _buildCustomTeam(
+                    _teamANameCtrl.text,
+                    _teamAPlayersCtrl.text,
+                    '#1D4ED8',
+                  );
+                  tB = _buildCustomTeam(
+                    _teamBNameCtrl.text,
+                    _teamBPlayersCtrl.text,
+                    '#16A34A',
+                  );
+                } else {
+                  tA = existingA;
+                  tB = existingB;
+                }
+                if (tA == null || tB == null || tA.id == tB.id) return;
+
+                final rules = switch (_style) {
+                  'box' => MatchRulesConfig.boxTurf(overs: _overs, players: 8),
+                  'tennis' => MatchRulesConfig.tapeBall(overs: _overs),
+                  _ => MatchRulesConfig.t20().copyWith(
+                      oversPerInnings: _overs,
+                      presetLabel: '$_overs Overs',
+                    ),
+                };
+
+                final match = await ref.read(appDataProvider.notifier).createQuickMatch(
+                      teamA: tA,
+                      teamB: tB,
+                      rules: rules,
+                      venue: _venueCtrl.text,
+                      tossWinnerId: _tossWinnerIsA ? tA.id : tB.id,
+                      tossDecision: _tossDecision,
+                    );
+                if (context.mounted) context.go('/score/${match.id}');
+              },
               icon: const Icon(Icons.play_arrow_rounded),
               label: const Text(
-                'Launch Live Scorer Console',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                'Start Scoring Match!',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
               ),
             ),
           ),
-          const SizedBox(height: 24),
         ],
       ),
-    );
-  }
-}
-
-class _RuleSlider extends StatelessWidget {
-  const _RuleSlider({
-    required this.label,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.onChanged,
-  });
-
-  final String label;
-  final int value;
-  final int min;
-  final int max;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(child: Text(label, style: const TextStyle(fontSize: 13))),
-        SizedBox(
-          width: 170,
-          child: Slider(
-            value: value.clamp(min, max).toDouble(),
-            min: min.toDouble(),
-            max: max.toDouble(),
-            divisions: max - min,
-            onChanged: (v) => onChanged(v.round()),
-          ),
-        ),
-        SizedBox(
-          width: 30,
-          child: Text(
-            '$value',
-            textAlign: TextAlign.end,
-            style: AppTheme.tabular.copyWith(fontWeight: FontWeight.w800),
-          ),
-        ),
-      ],
     );
   }
 }

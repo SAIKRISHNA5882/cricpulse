@@ -11,6 +11,7 @@ import '../../domain/models/scorecard_models.dart';
 import '../../domain/models/team_player.dart';
 import '../providers/app_providers.dart';
 import '../widgets/ball_chip.dart';
+import '../widgets/cricket_animations.dart';
 import '../widgets/cricket_charts.dart';
 import '../widgets/sync_status_badge.dart';
 
@@ -29,6 +30,10 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
   String? _selectedBowlerOverride;
   bool _bootstrapped = false;
 
+  CelebrationType? _celebrationType;
+  String _celebrationSubtitle = '';
+  int _celebrationKey = 0;
+
   @override
   void initState() {
     super.initState();
@@ -37,6 +42,14 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
         _bootstrapped = true;
         ref.read(appDataProvider.notifier).startInningsIfMissing(widget.matchId);
       }
+    });
+  }
+
+  void _triggerCelebration(CelebrationType type, String subtitle) {
+    setState(() {
+      _celebrationKey++;
+      _celebrationType = type;
+      _celebrationSubtitle = subtitle;
     });
   }
 
@@ -70,6 +83,25 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
       }
     }
 
+    final prevOversCount = snap.overSummaries.length;
+
+    // Trigger immediate bat/ball/fireworks/wicket animation!
+    final strikerName = ref.read(appDataProvider).playerById(snap.strikerId)?.shortName ?? 'Batter';
+    if (wicketType.isDismissal) {
+      _triggerCelebration(CelebrationType.wicket, '$strikerName — ${wicketType.displayLabel}');
+    } else if (runsOffBat == 6) {
+      _triggerCelebration(CelebrationType.six, 'Massive hit by $strikerName!');
+    } else if (runsOffBat == 4) {
+      _triggerCelebration(CelebrationType.four, 'Super shot by $strikerName!');
+    } else if (runsOffBat == 1 || runsOffBat == 3) {
+      _triggerCelebration(CelebrationType.strikeSwap, '$runsOffBat run · Strike Changed');
+    } else if (extraType == ExtraType.none) {
+      _triggerCelebration(
+        CelebrationType.batAndBall,
+        runsOffBat == 0 ? 'Dot Ball' : '$runsOffBat Runs!',
+      );
+    }
+
     await ref.read(appDataProvider.notifier).recordBall(
           match: match,
           innings: innings,
@@ -87,6 +119,274 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
           isNoBallFoot: isNoBallFoot,
         );
     setState(() => _selectedBowlerOverride = null);
+
+    // Check post-ball state for automatic Over Completed + Next Bowler popups!
+    if (!mounted) return;
+    final updatedData = ref.read(appDataProvider);
+    final updatedMatch = updatedData.matchById(match.id);
+    if (updatedMatch == null) return;
+    final updatedInns = updatedData.inningsForMatch(match.id);
+    if (updatedInns.isEmpty) return;
+    final currentInn = updatedInns.last;
+    if (currentInn.id != innings.id) return;
+    final postSnap = updatedData.projectInnings(currentInn, updatedMatch);
+    if (postSnap == null) return;
+
+    if (postSnap.overSummaries.length > prevOversCount && !postSnap.isInningsComplete) {
+      final completedOver = postSnap.overSummaries.last;
+      // Give fireworks/boundary animation a quick beat to shine before showing Over popup
+      final delayMs = (runsOffBat == 6 || runsOffBat == 4 || wicketType.isDismissal) ? 900 : 250;
+      await Future<void>.delayed(Duration(milliseconds: delayMs));
+      if (!mounted) return;
+      await _showOverCompletedDialog(
+        over: completedOver,
+        bowlTeam: bowlTeam,
+        snap: postSnap,
+        ballsPerOver: updatedMatch.rulesConfig.ballsPerOver,
+      );
+    }
+  }
+
+  /// Automatic Over Completed Analysis Popup -> chains into Select Next Bowler Popup!
+  Future<void> _showOverCompletedDialog({
+    required OverSummary over,
+    required Team bowlTeam,
+    required InningsSnapshot snap,
+    required int ballsPerOver,
+  }) async {
+    final fours = over.balls.where((b) => b.runsOffBat == 4).length;
+    final sixes = over.balls.where((b) => b.runsOffBat == 6).length;
+    final dots = over.balls
+        .where((b) => b.extraType == ExtraType.none && b.runsOffBat == 0 && !b.wicketType.isDismissal)
+        .length;
+    final extras = over.balls.fold<int>(0, (sum, b) => sum + b.extraRuns);
+    final bowlerName = ref.read(appDataProvider).playerById(over.bowlerId)?.fullName ?? 'Bowler';
+
+    final pickNext = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: CricColors.pitchGreen.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.check_circle_rounded, color: CricColors.pitchGreen, size: 28),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Over ${over.overNumber + 1} Completed!',
+                    style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+                  ),
+                  Text(
+                    'Bowled by $bowlerName',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              alignment: WrapAlignment.center,
+              children: over.balls.map((e) => BallChip(event: e, size: 34)).toList(),
+            ),
+            const SizedBox(height: 16),
+            GridView.count(
+              shrinkWrap: true,
+              crossAxisCount: 3,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 1.35,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                _OverStatBox(label: 'RUNS', value: '${over.runs}', color: CricColors.royalBlue),
+                _OverStatBox(label: 'WICKETS', value: '${over.wickets}', color: CricColors.wicketRed),
+                _OverStatBox(label: 'EXTRAS', value: '$extras', color: CricColors.extraCyan),
+                _OverStatBox(label: 'FOURS', value: '$fours', color: CricColors.electricSky),
+                _OverStatBox(label: 'SIXES', value: '$sixes', color: CricColors.saffron),
+                _OverStatBox(label: 'DOTS', value: '$dots', color: CricColors.pitchGreen),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Team Score: ${snap.totalRuns}/${snap.wickets}',
+              style: AppTheme.tabular.copyWith(fontSize: 15, fontWeight: FontWeight.w900),
+            ),
+          ],
+        ),
+        actions: [
+          SizedBox(
+            width: double.infinity,
+            height: 46,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: CricColors.royalBlue),
+              onPressed: () => Navigator.pop(ctx, true),
+              icon: const Icon(Icons.sports_baseball_rounded),
+              label: const Text(
+                'Select Next Bowler →',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (pickNext == true && mounted) {
+      await _showNextBowlerPopup(
+        bowlTeam: bowlTeam,
+        snap: snap,
+        ballsPerOver: ballsPerOver,
+      );
+    }
+  }
+
+  /// Automatic Next Bowler Picker displaying the bowling team's actual players.
+  Future<void> _showNextBowlerPopup({
+    required Team bowlTeam,
+    required InningsSnapshot snap,
+    required int ballsPerOver,
+  }) async {
+    final picked = await showDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Select Next Bowler',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+            Text(
+              'Bowling Team: ${bowlTeam.name}',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 360,
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: bowlTeam.players.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 6),
+            itemBuilder: (ctx, i) {
+              final p = bowlTeam.players[i];
+              final line = snap.bowlerLine(p.id);
+              final isLast = p.id == snap.previousOverBowlerId;
+              return ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(
+                    color: isLast
+                        ? CricColors.amberBoundary
+                        : Theme.of(ctx).colorScheme.outline,
+                  ),
+                ),
+                leading: CircleAvatar(
+                  backgroundColor: isLast
+                      ? CricColors.amberBoundary.withValues(alpha: 0.2)
+                      : CricColors.royalBlue.withValues(alpha: 0.14),
+                  child: Text(
+                    '${p.jerseyNumber > 0 ? p.jerseyNumber : i + 1}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      color: isLast ? CricColors.saffron : CricColors.royalBlue,
+                    ),
+                  ),
+                ),
+                title: Text(p.fullName, style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text(
+                  isLast
+                      ? 'Bowled last over · ${line?.wickets ?? 0}-${line?.runsConceded ?? 0} (${CricketFormatters.ballsToOvers(line?.legalBalls ?? 0, ballsPerOver: ballsPerOver)})'
+                      : line != null
+                          ? '${line.wickets}-${line.runsConceded} (${CricketFormatters.ballsToOvers(line.legalBalls, ballsPerOver: ballsPerOver)} ov)'
+                          : 'Not bowled yet',
+                ),
+                trailing: Icon(
+                  Icons.chevron_right_rounded,
+                  color: isLast ? CricColors.saffron : CricColors.royalBlue,
+                ),
+                onTap: () => Navigator.pop(ctx, p.id),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    if (picked != null && mounted) {
+      final pName = bowlTeam.players.where((p) => p.id == picked).firstOrNull?.fullName ?? 'Bowler';
+      setState(() => _selectedBowlerOverride = picked);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Next Bowler selected: $pName')),
+      );
+    }
+  }
+
+  /// Dedicated "Who is the Next Batsman?" popup after a wicket falls!
+  Future<String?> _showNextBatsmanPopup({
+    required Team batTeam,
+    required List<Player> availableBatters,
+  }) async {
+    return showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Select Next Batsman',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+            Text(
+              'Batting Team: ${batTeam.name}',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 360,
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: availableBatters.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 6),
+            itemBuilder: (ctx, i) {
+              final p = availableBatters[i];
+              return ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: Theme.of(ctx).colorScheme.outline),
+                ),
+                leading: CircleAvatar(
+                  backgroundColor: CricColors.pitchGreen.withValues(alpha: 0.16),
+                  child: const Icon(Icons.sports_cricket_rounded,
+                      size: 18, color: CricColors.pitchGreen),
+                ),
+                title: Text(p.fullName, style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text('#${p.jerseyNumber > 0 ? p.jerseyNumber : i + 1} · ${p.role.label}'),
+                trailing: const Icon(Icons.chevron_right_rounded, color: CricColors.pitchGreen),
+                onTap: () => Navigator.pop(ctx, p.id),
+              );
+            },
+          ),
+        ),
+      ),
+    );
   }
 
   Future<Offset?> _showWagonWheelPicker() async {
@@ -101,7 +401,7 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Tap Shot Direction (Optional)',
+                const Text('Tap Where the Ball Went (Optional)',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 14),
                 WagonWheelChart(
@@ -123,7 +423,7 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                     Expanded(
                       child: FilledButton(
                         onPressed: () => Navigator.pop(ctx, picked),
-                        child: const Text('Save Shot'),
+                        child: const Text('Save'),
                       ),
                     ),
                   ],
@@ -160,20 +460,20 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
               children: [
                 Text(
                   switch (extraType) {
-                    ExtraType.wide => 'Wide Delivery',
-                    ExtraType.noBall => 'No-Ball Delivery',
+                    ExtraType.wide => 'Wide Ball',
+                    ExtraType.noBall => 'No-Ball (Free Hit!)',
                     ExtraType.bye => 'Byes',
                     ExtraType.legBye => 'Leg Byes',
                     _ => 'Extras',
                   },
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 12),
                 Text(extraType == ExtraType.wide
-                    ? 'Total wide runs (1 penalty + runs run):'
+                    ? 'Total wide runs (1 wide + extra runs):'
                     : extraType == ExtraType.noBall
-                        ? 'Runs scored off the bat (+1 NB penalty auto-added):'
-                        : 'Select runs scored:'),
+                        ? 'Runs hit by bat (+1 No-Ball auto added):'
+                        : 'How many runs?'),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
@@ -194,21 +494,12 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                       ),
                   ],
                 ),
-                if (extraType == ExtraType.noBall) ...[
-                  const SizedBox(height: 10),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Foot-fault No-Ball (triggers Free Hit rule)'),
-                    value: footNb,
-                    onChanged: (v) => setM(() => footNb = v),
-                  ),
-                ],
                 const SizedBox(height: 14),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
                     onPressed: () => Navigator.pop(ctx, true),
-                    child: const Text('Record Delivery'),
+                    child: const Text('Add Ball'),
                   ),
                 ),
               ],
@@ -254,15 +545,6 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
     String? fielderId = bowlTeam.players.isNotEmpty ? bowlTeam.players.first.id : null;
     int runsBeforeOut = 0;
 
-    final availableNewBatters = batTeam.players
-        .where((p) =>
-            !snap.dismissedIds.contains(p.id) &&
-            p.id != snap.strikerId &&
-            p.id != snap.nonStrikerId)
-        .toList();
-    String? newBatterId =
-        availableNewBatters.isNotEmpty ? availableNewBatters.first.id : null;
-
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -286,9 +568,9 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                       const SizedBox(width: 8),
                       Text(
                         snap.isFreeHitActive
-                            ? 'Wicket Details (FREE HIT ACTIVE)'
-                            : 'Wicket Details',
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                            ? 'Wicket (FREE HIT — Run Out only)'
+                            : 'How was the Batsman Out?',
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
                       ),
                     ],
                   ),
@@ -309,20 +591,20 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                       selectedType == WicketType.retiredHurt) ...[
                     DropdownButtonFormField<String>(
                       initialValue: dismissedId,
-                      decoration: const InputDecoration(labelText: 'Dismissed Batter'),
+                      decoration: const InputDecoration(labelText: 'Who got Out?'),
                       items: [
                         if (snap.strikerId != null)
                           DropdownMenuItem(
                             value: snap.strikerId,
                             child: Text(
-                              '${batTeam.players.firstWhere((p) => p.id == snap.strikerId, orElse: () => batTeam.players.first).fullName} (Striker)',
+                              '${batTeam.players.firstWhere((p) => p.id == snap.strikerId, orElse: () => batTeam.players.first).fullName} (Batting)',
                             ),
                           ),
                         if (snap.nonStrikerId != null)
                           DropdownMenuItem(
                             value: snap.nonStrikerId,
                             child: Text(
-                              '${batTeam.players.firstWhere((p) => p.id == snap.nonStrikerId, orElse: () => batTeam.players.first).fullName} (Non-Striker)',
+                              '${batTeam.players.firstWhere((p) => p.id == snap.nonStrikerId, orElse: () => batTeam.players.first).fullName} (Runner)',
                             ),
                           ),
                       ],
@@ -333,7 +615,7 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        const Text('Runs completed: ',
+                        const Text('Runs taken before out: ',
                             style: TextStyle(fontWeight: FontWeight.w600)),
                         for (final r in [0, 1, 2])
                           Padding(
@@ -354,36 +636,28 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                       selectedType == WicketType.onePitchCatch) ...[
                     DropdownButtonFormField<String>(
                       initialValue: fielderId,
-                      decoration: const InputDecoration(labelText: 'Fielder / Keeper'),
+                      decoration: const InputDecoration(labelText: 'Who caught / ran out?'),
                       items: bowlTeam.players
                           .map((p) =>
                               DropdownMenuItem(value: p.id, child: Text(p.fullName)))
                           .toList(),
                       onChanged: (v) => setM(() => fielderId = v),
                     ),
-                    const SizedBox(height: 10),
-                  ],
-                  if (availableNewBatters.isNotEmpty) ...[
-                    DropdownButtonFormField<String>(
-                      initialValue: newBatterId,
-                      decoration: const InputDecoration(labelText: 'Incoming Batter'),
-                      items: availableNewBatters
-                          .map((p) =>
-                              DropdownMenuItem(value: p.id, child: Text(p.fullName)))
-                          .toList(),
-                      onChanged: (v) => setM(() => newBatterId = v),
-                    ),
                     const SizedBox(height: 14),
                   ],
                   SizedBox(
                     width: double.infinity,
+                    height: 48,
                     child: FilledButton(
                       style: FilledButton.styleFrom(
                         backgroundColor: CricColors.wicketRed,
                         foregroundColor: Colors.white,
                       ),
                       onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('Confirm Wicket'),
+                      child: const Text(
+                        'OUT! Confirm Wicket',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+                      ),
                     ),
                   ),
                 ],
@@ -394,20 +668,38 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
       ),
     );
 
-    if (confirmed == true) {
-      await _submitDelivery(
-        match: match,
-        innings: innings,
-        snap: snap,
+    if (confirmed != true || !mounted) return;
+
+    // Immediately show the dedicated "Select Next Batsman" popup if team isn't all out!
+    final availableNewBatters = batTeam.players
+        .where((p) =>
+            !snap.dismissedIds.contains(p.id) &&
+            p.id != snap.strikerId &&
+            p.id != snap.nonStrikerId)
+        .toList();
+
+    final willBeAllOut = (snap.wickets + 1) >= match.rulesConfig.maxWicketsPerInnings;
+    String? newBatterId;
+    if (!willBeAllOut && availableNewBatters.isNotEmpty) {
+      newBatterId = await _showNextBatsmanPopup(
         batTeam: batTeam,
-        bowlTeam: bowlTeam,
-        runsOffBat: runsBeforeOut,
-        wicketType: selectedType,
-        dismissedId: dismissedId,
-        fielderId: fielderId,
-        newBatterId: newBatterId,
+        availableBatters: availableNewBatters,
       );
     }
+
+    if (!mounted) return;
+    await _submitDelivery(
+      match: match,
+      innings: innings,
+      snap: snap,
+      batTeam: batTeam,
+      bowlTeam: bowlTeam,
+      runsOffBat: runsBeforeOut,
+      wicketType: selectedType,
+      dismissedId: dismissedId,
+      fielderId: fielderId,
+      newBatterId: newBatterId,
+    );
   }
 
   Future<void> _openEditBallSheet(BallEvent event) async {
@@ -427,8 +719,8 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Edit Delivery ${event.overNumber}.${event.ballInOver} (Immutable Replay)',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  'Edit Ball ${event.overNumber}.${event.ballInOver}',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -469,7 +761,7 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                   width: double.infinity,
                   child: FilledButton(
                     onPressed: () => Navigator.pop(ctx, true),
-                    child: const Text('Apply Correction & Replay'),
+                    child: const Text('Save Change'),
                   ),
                 ),
               ],
@@ -495,31 +787,32 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
       text: '${match.revisedTargetRuns ?? match.targetRuns ?? 120}',
     );
     final oversCtrl = TextEditingController(
-      text: '${(match.revisedOversBalls ?? match.rulesConfig.maxBallsPerInnings) ~/ match.rulesConfig.ballsPerOver}',
+      text:
+          '${(match.revisedOversBalls ?? match.rulesConfig.maxBallsPerInnings) ~/ match.rulesConfig.ballsPerOver}',
     );
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('DLS / VJD Revised Target'),
+        title: const Text('Change Target (Rain / DLS)'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: targetCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Revised Target Runs'),
+              decoration: const InputDecoration(labelText: 'New Target Runs'),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: oversCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Revised Total Overs'),
+              decoration: const InputDecoration(labelText: 'New Total Overs'),
             ),
           ],
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Apply')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
         ],
       ),
     );
@@ -542,18 +835,16 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Digital Sign-Off & Lock Match'),
+        title: const Text('Finish & Lock Match'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'Once locked, no further ball events or edits can be recorded on this match.',
-              style: TextStyle(fontSize: 12),
-            ),
+            const Text('Enter captain and umpire names to lock this scorecard.',
+                style: TextStyle(fontSize: 12)),
             const SizedBox(height: 12),
-            TextField(controller: capA, decoration: const InputDecoration(labelText: 'Captain A Name')),
+            TextField(controller: capA, decoration: const InputDecoration(labelText: 'Captain 1 Name')),
             const SizedBox(height: 8),
-            TextField(controller: capB, decoration: const InputDecoration(labelText: 'Captain B Name')),
+            TextField(controller: capB, decoration: const InputDecoration(labelText: 'Captain 2 Name')),
             const SizedBox(height: 8),
             TextField(controller: ump, decoration: const InputDecoration(labelText: 'Umpire Name')),
           ],
@@ -563,7 +854,7 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
           FilledButton.icon(
             onPressed: () => Navigator.pop(ctx, true),
             icon: const Icon(Icons.lock_rounded, size: 16),
-            label: const Text('Lock Match'),
+            label: const Text('Lock Score'),
           ),
         ],
       ),
@@ -571,13 +862,13 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
     if (ok == true && mounted) {
       await ref.read(appDataProvider.notifier).lockMatchSignOff(
             matchId: match.id,
-            captainA: capA.text.isEmpty ? 'Captain A' : capA.text,
-            captainB: capB.text.isEmpty ? 'Captain B' : capB.text,
+            captainA: capA.text.isEmpty ? 'Captain 1' : capA.text,
+            captainB: capB.text.isEmpty ? 'Captain 2' : capB.text,
             umpire: ump.text.isEmpty ? 'Umpire' : ump.text,
           );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Match signed off and permanently locked.')),
+          const SnackBar(content: Text('Match finished and locked!')),
         );
       }
     }
@@ -589,7 +880,7 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
     final match = data.matchById(widget.matchId);
     if (match == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Scorer Console')),
+        appBar: AppBar(title: const Text('Scorer')),
         body: const Center(child: Text('Match not found.')),
       );
     }
@@ -630,14 +921,9 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
         actions: [
           const SyncStatusBadge(compact: true),
           IconButton(
-            tooltip: 'Public Scorecard',
-            icon: const Icon(Icons.scoreboard_outlined),
+            tooltip: 'View Live Scorecard & Share',
+            icon: const Icon(Icons.share_rounded),
             onPressed: () => context.push('/match/${match.id}'),
-          ),
-          IconButton(
-            tooltip: 'OBS Broadcast Overlay',
-            icon: const Icon(Icons.cast_connected_rounded),
-            onPressed: () => context.push('/overlay/${match.id}'),
           ),
           PopupMenuButton<String>(
             onSelected: (v) async {
@@ -650,6 +936,7 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                     currentSnapshot: snap,
                     isManualStrikeSwap: true,
                   );
+                  _triggerCelebration(CelebrationType.strikeSwap, 'Strike Swapped');
                 case 'penalty':
                   await notifier.recordBall(
                     match: match,
@@ -669,560 +956,619 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                   if (context.mounted) context.go('/score/${so.id}');
                 case 'lock':
                   await _openSignOffDialog(match);
-                case 'offline':
-                  notifier.toggleOfflineSimulation();
+                case 'overlay':
+                  context.push('/overlay/${match.id}');
               }
             },
             itemBuilder: (ctx) => [
-              const PopupMenuItem(value: 'swap', child: Text('Swap Strike')),
+              const PopupMenuItem(value: 'swap', child: Text('Change Strike')),
               const PopupMenuItem(value: 'penalty', child: Text('Add +5 Penalty Runs')),
-              const PopupMenuItem(value: 'dls', child: Text('DLS / VJD Revised Target')),
-              const PopupMenuItem(value: 'declare', child: Text('Declare Innings')),
+              const PopupMenuItem(value: 'dls', child: Text('Change Target (Rain / DLS)')),
+              const PopupMenuItem(value: 'declare', child: Text('End / Declare Innings')),
               if (currentInn.inningsNumber == 1 && snap.isInningsComplete)
                 const PopupMenuItem(value: 'start2', child: Text('Start 2nd Innings')),
               if (match.status == MatchStatus.tied)
-                const PopupMenuItem(value: 'superover', child: Text('Launch Super Over')),
-              const PopupMenuItem(value: 'offline', child: Text('Toggle Offline Mode')),
+                const PopupMenuItem(value: 'superover', child: Text('Play Super Over')),
+              const PopupMenuItem(value: 'overlay', child: Text('TV / YouTube Live Ticker')),
               if (!match.isLocked)
-                const PopupMenuItem(value: 'lock', child: Text('Digital Sign-Off & Lock')),
+                const PopupMenuItem(value: 'lock', child: Text('Finish & Lock Match')),
             ],
           ),
         ],
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // 1. Score Hero Strip
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF0E2940), Color(0xFF0A3A2B)],
-                ),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: snap.isFreeHitActive
-                      ? CricColors.freeHitViolet
-                      : CricColors.pitchGreen.withValues(alpha: 0.4),
-                  width: snap.isFreeHitActive ? 2.2 : 1,
-                ),
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${batTeam.shortName} · INN ${currentInn.inningsNumber}',
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${snap.totalRuns}/${snap.wickets}',
-                            style: AppTheme.tabular.copyWith(
-                              color: Colors.white,
-                              fontSize: 38,
-                              fontWeight: FontWeight.w900,
-                              height: 1.0,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(width: 12),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          '($oversStr${match.rulesConfig.oversPerInnings > 0 ? '/${snap.maxBalls ~/ match.rulesConfig.ballsPerOver}' : ''})',
-                          style: AppTheme.tabular.copyWith(
-                            color: Colors.white70,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            'CRR ${CricketFormatters.rate(snap.currentRunRate)}',
-                            style: AppTheme.tabular.copyWith(
-                              color: CricColors.pitchGreen,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 13,
-                            ),
-                          ),
-                          if (snap.requiredRunRate != null)
-                            Text(
-                              'RRR ${CricketFormatters.rate(snap.requiredRunRate!)}',
-                              style: AppTheme.tabular.copyWith(
-                                color: CricColors.amberBoundary,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13,
-                              ),
-                            )
-                          else
-                            Text(
-                              'Proj ${snap.projectedScore}',
-                              style: AppTheme.tabular.copyWith(
-                                color: Colors.white70,
-                                fontSize: 12,
-                              ),
-                            ),
-                          if (snap.activePowerplay != null)
-                            Container(
-                              margin: const EdgeInsets.only(top: 4),
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: CricColors.electricSky.withValues(alpha: 0.25),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                snap.activePowerplay!.name,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                        ],
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Column(
+              children: [
+                // 1. Vibrant Royal Blue & Saffron Scoreboard Header
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [CricColors.royalBlueDark, CricColors.royalBlue],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: CricColors.royalBlue.withValues(alpha: 0.25),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
                       ),
                     ],
                   ),
-                  if (snap.targetRuns != null) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Text(
-                          snap.targetAchieved
-                              ? 'Target achieved!'
-                              : 'Need ${snap.runsNeeded} off ${snap.ballsRemaining} balls (Target ${snap.targetRuns})',
-                          style: const TextStyle(
-                            color: CricColors.amberBoundary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                  if (snap.isFreeHitActive) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: CricColors.freeHitViolet,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Text(
-                        '⚡ FREE HIT — Only Run Out / Hit Twice / Obstructing allowed',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-
-            // 2. Active Crease & Bowler Panel
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
                   child: Column(
                     children: [
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Expanded(
-                            child: _CreasePill(
-                              name: striker?.shortName ?? 'Select Striker',
-                              runs: strikerLine?.runs ?? 0,
-                              balls: strikerLine?.balls ?? 0,
-                              isStriker: true,
-                              onTap: () => ref.read(appDataProvider.notifier).recordBall(
-                                    match: match,
-                                    innings: currentInn,
-                                    currentSnapshot: snap,
-                                    isManualStrikeSwap: true,
-                                  ),
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Swap Strike',
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.swap_horiz_rounded),
-                            onPressed: () => ref.read(appDataProvider.notifier).recordBall(
-                                  match: match,
-                                  innings: currentInn,
-                                  currentSnapshot: snap,
-                                  isManualStrikeSwap: true,
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${batTeam.name.toUpperCase()} · BATTING',
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.7,
                                 ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${snap.totalRuns}/${snap.wickets}',
+                                style: AppTheme.tabular.copyWith(
+                                  color: Colors.white,
+                                  fontSize: 40,
+                                  fontWeight: FontWeight.w900,
+                                  height: 1.0,
+                                ),
+                              ),
+                            ],
                           ),
-                          Expanded(
-                            child: _CreasePill(
-                              name: nonStriker?.shortName ?? 'Non-Striker',
-                              runs: nonStrikerLine?.runs ?? 0,
-                              balls: nonStrikerLine?.balls ?? 0,
-                              isStriker: false,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const Divider(height: 16),
-                      Row(
-                        children: [
-                          const Icon(Icons.sports_baseball_rounded,
-                              size: 16, color: CricColors.electricSky),
-                          const SizedBox(width: 6),
-                          Expanded(
+                          const SizedBox(width: 12),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
                             child: Text(
-                              '${bowler?.fullName ?? 'Bowler'}  '
-                              '${bowlerLine?.wickets ?? 0}-${bowlerLine?.runsConceded ?? 0} '
-                              '(${CricketFormatters.ballsToOvers(bowlerLine?.legalBalls ?? 0, ballsPerOver: match.rulesConfig.ballsPerOver)})',
-                              overflow: TextOverflow.ellipsis,
+                              '($oversStr${match.rulesConfig.oversPerInnings > 0 ? '/${snap.maxBalls ~/ match.rulesConfig.ballsPerOver}' : ''})',
                               style: AppTheme.tabular.copyWith(
-                                fontSize: 13,
+                                color: Colors.white,
+                                fontSize: 17,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
-                          TextButton(
-                            onPressed: () async {
-                              final picked = await showModalBottomSheet<String>(
-                                context: context,
-                                builder: (ctx) => SafeArea(
-                                  child: ListView(
-                                    shrinkWrap: true,
-                                    children: bowlTeam.players
-                                        .map((p) => ListTile(
-                                              title: Text(p.fullName),
-                                              subtitle: Text(p.bowlingStyle),
-                                              trailing: p.id == snap.previousOverBowlerId
-                                                  ? const Chip(label: Text('Last Over'))
-                                                  : null,
-                                              onTap: () => Navigator.pop(ctx, p.id),
-                                            ))
-                                        .toList(),
+                          const Spacer(),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                'Run Rate ${CricketFormatters.rate(snap.currentRunRate)}',
+                                style: AppTheme.tabular.copyWith(
+                                  color: const Color(0xFF86EFAC),
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              if (snap.requiredRunRate != null)
+                                Text(
+                                  'Need Rate ${CricketFormatters.rate(snap.requiredRunRate!)}',
+                                  style: AppTheme.tabular.copyWith(
+                                    color: const Color(0xFFFDE047),
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13,
+                                  ),
+                                )
+                              else
+                                Text(
+                                  'Est. Score ${snap.projectedScore}',
+                                  style: AppTheme.tabular.copyWith(
+                                    color: Colors.white70,
+                                    fontSize: 12,
                                   ),
                                 ),
-                              );
-                              if (picked != null) {
-                                setState(() => _selectedBowlerOverride = picked);
-                              }
-                            },
-                            child: Text(snap.needsNewBowler ? 'Select Next!' : 'Change'),
+                            ],
                           ),
                         ],
+                      ),
+                      if (snap.targetRuns != null) ...[
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            snap.targetAchieved
+                                ? 'Target Reached!'
+                                : 'Need ${snap.runsNeeded} runs in ${snap.ballsRemaining} balls (Target ${snap.targetRuns})',
+                            style: const TextStyle(
+                              color: Color(0xFFFDE047),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (snap.isFreeHitActive) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: CricColors.saffron,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Text(
+                            '⚡ FREE HIT — Only Run Out allowed!',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+
+                // 2. Active Batsmen & Bowler Card
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _CreasePill(
+                                  name: striker?.shortName ?? 'Batsman 1',
+                                  runs: strikerLine?.runs ?? 0,
+                                  balls: strikerLine?.balls ?? 0,
+                                  isStriker: true,
+                                  onTap: () {
+                                    ref.read(appDataProvider.notifier).recordBall(
+                                          match: match,
+                                          innings: currentInn,
+                                          currentSnapshot: snap,
+                                          isManualStrikeSwap: true,
+                                        );
+                                    _triggerCelebration(
+                                      CelebrationType.strikeSwap,
+                                      'Strike Changed',
+                                    );
+                                  },
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Change Strike',
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.swap_horiz_rounded,
+                                    color: CricColors.royalBlue),
+                                onPressed: () {
+                                  ref.read(appDataProvider.notifier).recordBall(
+                                        match: match,
+                                        innings: currentInn,
+                                        currentSnapshot: snap,
+                                        isManualStrikeSwap: true,
+                                      );
+                                  _triggerCelebration(
+                                    CelebrationType.strikeSwap,
+                                    'Strike Changed',
+                                  );
+                                },
+                              ),
+                              Expanded(
+                                child: _CreasePill(
+                                  name: nonStriker?.shortName ?? 'Batsman 2',
+                                  runs: nonStrikerLine?.runs ?? 0,
+                                  balls: nonStrikerLine?.balls ?? 0,
+                                  isStriker: false,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const Divider(height: 16),
+                          Row(
+                            children: [
+                              const Icon(Icons.sports_baseball_rounded,
+                                  size: 18, color: CricColors.saffron),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  '${bowler?.fullName ?? 'Bowler'}  '
+                                  '${bowlerLine?.wickets ?? 0}-${bowlerLine?.runsConceded ?? 0} '
+                                  '(${CricketFormatters.ballsToOvers(bowlerLine?.legalBalls ?? 0, ballsPerOver: match.rulesConfig.ballsPerOver)})',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.tabular.copyWith(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              TextButton.icon(
+                                onPressed: () => _showNextBowlerPopup(
+                                  bowlTeam: bowlTeam,
+                                  snap: snap,
+                                  ballsPerOver: match.rulesConfig.ballsPerOver,
+                                ),
+                                icon: const Icon(Icons.swap_calls_rounded, size: 16),
+                                label: Text(snap.needsNewBowler ? 'Pick Next!' : 'Change'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+                // 3. Recent Balls Strip (tap any ball to edit!)
+                SizedBox(
+                  height: 52,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    itemCount: snap.activeEvents.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 6),
+                    itemBuilder: (context, idx) {
+                      final ev = snap.activeEvents[snap.activeEvents.length - 1 - idx];
+                      return GestureDetector(
+                        onTap: match.isLocked ? null : () => _openEditBallSheet(ev),
+                        child: BallChip(event: ev),
+                      );
+                    },
+                  ),
+                ),
+
+                // Innings Complete / Match Finished Banner
+                if (snap.isInningsComplete || match.isLocked)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    child: Card(
+                      color: CricColors.pitchGreen.withValues(alpha: 0.14),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.emoji_events_rounded, color: CricColors.pitchGreen),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                match.isLocked
+                                    ? 'Match Finished & Locked'
+                                    : match.status == MatchStatus.tied
+                                        ? 'Match Tied! Play Super Over?'
+                                        : currentInn.inningsNumber == 1
+                                            ? '1st Innings Done — Target ${snap.totalRuns + 1}'
+                                            : match.resultSummary.isNotEmpty
+                                                ? match.resultSummary
+                                                : 'Match Finished!',
+                                style: const TextStyle(fontWeight: FontWeight.w900),
+                              ),
+                            ),
+                            if (!match.isLocked &&
+                                currentInn.inningsNumber == 1 &&
+                                snap.isInningsComplete)
+                              FilledButton(
+                                style: FilledButton.styleFrom(backgroundColor: CricColors.pitchGreen),
+                                onPressed: () => ref
+                                    .read(appDataProvider.notifier)
+                                    .startSecondInnings(match.id),
+                                child: const Text('Start 2nd Innings'),
+                              )
+                            else if (!match.isLocked && match.status == MatchStatus.tied)
+                              FilledButton(
+                                style: FilledButton.styleFrom(backgroundColor: CricColors.saffron),
+                                onPressed: () async {
+                                  final so = await ref
+                                      .read(appDataProvider.notifier)
+                                      .launchSuperOver(match);
+                                  if (context.mounted) context.go('/score/${so.id}');
+                                },
+                                child: const Text('Super Over'),
+                              )
+                            else if (!match.isLocked)
+                              FilledButton(
+                                onPressed: () => _openSignOffDialog(match),
+                                child: const Text('Finish'),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                const Spacer(),
+
+                // Optional Shot Direction toggle
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.radar_rounded, size: 16, color: CricColors.pitchGreen),
+                      const SizedBox(width: 6),
+                      const Text('Ask where ball went (Shot Map)',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      const Spacer(),
+                      Switch.adaptive(
+                        value: _askWagonWheel,
+                        onChanged: (v) => setState(() => _askWagonWheel = v),
                       ),
                     ],
                   ),
                 ),
-              ),
-            ),
 
-            // 3. Recent Balls Strip (tap any chip to edit!)
-            SizedBox(
-              height: 50,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                itemCount: snap.activeEvents.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 6),
-                itemBuilder: (context, idx) {
-                  // Show newest balls first or chronological scrolling right
-                  final ev = snap.activeEvents[snap.activeEvents.length - 1 - idx];
-                  return GestureDetector(
-                    onTap: match.isLocked ? null : () => _openEditBallSheet(ev),
-                    child: BallChip(event: ev),
-                  );
-                },
-              ),
-            ),
-
-            // Status banners for innings break / match completed / locked
-            if (snap.isInningsComplete || match.isLocked)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                child: Card(
-                  color: CricColors.pitchGreen.withValues(alpha: 0.14),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
+                // 4. Big Vibrant Thumb-First Keypad!
+                if (!match.isLocked && !snap.isInningsComplete)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                    child: Column(
                       children: [
-                        const Icon(Icons.flag_rounded, color: CricColors.pitchGreen),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            match.isLocked
-                                ? 'Match Locked · Signed by ${match.umpireSignature ?? 'Officials'}'
-                                : match.status == MatchStatus.tied
-                                    ? 'Match Tied! Launch Super Over?'
-                                    : currentInn.inningsNumber == 1
-                                        ? '1st Innings Complete — Target ${snap.totalRuns + 1}'
-                                        : match.resultSummary.isNotEmpty
-                                            ? match.resultSummary
-                                            : 'Match Complete!',
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
+                        Row(
+                          children: [
+                            for (final r in [0, 1, 2, 3])
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: _PadButton(
+                                    label: '$r',
+                                    subLabel: r == 0
+                                        ? 'DOT'
+                                        : (r == 1 || r == 3)
+                                            ? '⇄ SWAP'
+                                            : null,
+                                    height: 60,
+                                    bgColor: r == 0
+                                        ? Theme.of(context).colorScheme.surfaceContainerHighest
+                                        : CricColors.pitchGreen,
+                                    fgColor: r == 0
+                                        ? Theme.of(context).colorScheme.onSurface
+                                        : Colors.white,
+                                    onTap: () => _submitDelivery(
+                                      match: match,
+                                      innings: currentInn,
+                                      snap: snap,
+                                      batTeam: batTeam,
+                                      bowlTeam: bowlTeam,
+                                      runsOffBat: r,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                        if (!match.isLocked &&
-                            currentInn.inningsNumber == 1 &&
-                            snap.isInningsComplete)
-                          FilledButton(
-                            onPressed: () =>
-                                ref.read(appDataProvider.notifier).startSecondInnings(match.id),
-                            child: const Text('Start 2nd Inn'),
-                          )
-                        else if (!match.isLocked && match.status == MatchStatus.tied)
-                          FilledButton(
-                            onPressed: () async {
-                              final so = await ref
-                                  .read(appDataProvider.notifier)
-                                  .launchSuperOver(match);
-                              if (context.mounted) context.go('/score/${so.id}');
-                            },
-                            child: const Text('Super Over'),
-                          )
-                        else if (!match.isLocked)
-                          FilledButton(
-                            onPressed: () => _openSignOffDialog(match),
-                            child: const Text('Sign Off'),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-            const Spacer(),
-
-            // 4. Wagon-Wheel Speed Toggle
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              child: Row(
-                children: [
-                  const Icon(Icons.radar_rounded, size: 16, color: CricColors.pitchGreen),
-                  const SizedBox(width: 6),
-                  const Text('Prompt Wagon Wheel on runs', style: TextStyle(fontSize: 12)),
-                  const Spacer(),
-                  Switch.adaptive(
-                    value: _askWagonWheel,
-                    onChanged: (v) => setState(() => _askWagonWheel = v),
-                  ),
-                ],
-              ),
-            ),
-
-            // 5. Thumb-First Action Grid (0, 1, 2, 3, 4, 6, WD, NB, BYE, LB, WICKET, UNDO)
-            if (!match.isLocked && !snap.isInningsComplete)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        for (final r in [0, 1, 2, 3])
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.all(4),
-                              child: _PadButton(
-                                label: '$r',
-                                height: 58,
-                                bgColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                                fgColor: Theme.of(context).colorScheme.onSurface,
-                                onTap: () => _submitDelivery(
-                                  match: match,
-                                  innings: currentInn,
-                                  snap: snap,
-                                  batTeam: batTeam,
-                                  bowlTeam: bowlTeam,
-                                  runsOffBat: r,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: _PadButton(
+                                  label: '4',
+                                  subLabel: 'FOUR',
+                                  height: 64,
+                                  bgColor: CricColors.royalBlue,
+                                  fgColor: Colors.white,
+                                  onTap: () => _submitDelivery(
+                                    match: match,
+                                    innings: currentInn,
+                                    snap: snap,
+                                    batTeam: batTeam,
+                                    bowlTeam: bowlTeam,
+                                    runsOffBat: 4,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: _PadButton(
-                              label: '4',
-                              subLabel: 'FOUR',
-                              height: 62,
-                              bgColor: CricColors.electricSky,
-                              fgColor: Colors.white,
-                              onTap: () => _submitDelivery(
-                                match: match,
-                                innings: currentInn,
-                                snap: snap,
-                                batTeam: batTeam,
-                                bowlTeam: bowlTeam,
-                                runsOffBat: 4,
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: _PadButton(
+                                  label: '6',
+                                  subLabel: 'BOOM! SIX',
+                                  height: 64,
+                                  bgColor: CricColors.saffron,
+                                  fgColor: Colors.white,
+                                  onTap: () => _submitDelivery(
+                                    match: match,
+                                    innings: currentInn,
+                                    snap: snap,
+                                    batTeam: batTeam,
+                                    bowlTeam: bowlTeam,
+                                    runsOffBat: 6,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: _PadButton(
-                              label: '6',
-                              subLabel: 'SIX',
-                              height: 62,
-                              bgColor: CricColors.amberBoundary,
-                              fgColor: Colors.black,
-                              onTap: () => _submitDelivery(
-                                match: match,
-                                innings: currentInn,
-                                snap: snap,
-                                batTeam: batTeam,
-                                bowlTeam: bowlTeam,
-                                runsOffBat: 6,
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: _PadButton(
+                                  label: 'WD',
+                                  subLabel: 'WIDE',
+                                  height: 64,
+                                  bgColor: CricColors.extraCyan.withValues(alpha: 0.16),
+                                  fgColor: CricColors.extraCyan,
+                                  onTap: () => _openExtrasDialog(
+                                    match: match,
+                                    innings: currentInn,
+                                    snap: snap,
+                                    batTeam: batTeam,
+                                    bowlTeam: bowlTeam,
+                                    extraType: ExtraType.wide,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: _PadButton(
-                              label: 'WD',
-                              height: 62,
-                              bgColor: CricColors.extraCyan.withValues(alpha: 0.2),
-                              fgColor: CricColors.extraCyan,
-                              onTap: () => _openExtrasDialog(
-                                match: match,
-                                innings: currentInn,
-                                snap: snap,
-                                batTeam: batTeam,
-                                bowlTeam: bowlTeam,
-                                extraType: ExtraType.wide,
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: _PadButton(
+                                  label: 'NB',
+                                  subLabel: 'FREE HIT',
+                                  height: 64,
+                                  bgColor: CricColors.freeHitViolet.withValues(alpha: 0.16),
+                                  fgColor: CricColors.freeHitViolet,
+                                  onTap: () => _openExtrasDialog(
+                                    match: match,
+                                    innings: currentInn,
+                                    snap: snap,
+                                    batTeam: batTeam,
+                                    bowlTeam: bowlTeam,
+                                    extraType: ExtraType.noBall,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: _PadButton(
-                              label: 'NB',
-                              height: 62,
-                              bgColor: CricColors.freeHitViolet.withValues(alpha: 0.22),
-                              fgColor: CricColors.freeHitViolet,
-                              onTap: () => _openExtrasDialog(
-                                match: match,
-                                innings: currentInn,
-                                snap: snap,
-                                batTeam: batTeam,
-                                bowlTeam: bowlTeam,
-                                extraType: ExtraType.noBall,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: _PadButton(
+                                  label: 'BYE',
+                                  height: 54,
+                                  bgColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                  fgColor: Theme.of(context).colorScheme.onSurface,
+                                  onTap: () => _openExtrasDialog(
+                                    match: match,
+                                    innings: currentInn,
+                                    snap: snap,
+                                    batTeam: batTeam,
+                                    bowlTeam: bowlTeam,
+                                    extraType: ExtraType.bye,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: _PadButton(
-                              label: 'BYE',
-                              height: 54,
-                              bgColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                              fgColor: Theme.of(context).colorScheme.onSurface,
-                              onTap: () => _openExtrasDialog(
-                                match: match,
-                                innings: currentInn,
-                                snap: snap,
-                                batTeam: batTeam,
-                                bowlTeam: bowlTeam,
-                                extraType: ExtraType.bye,
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: _PadButton(
+                                  label: 'LB',
+                                  height: 54,
+                                  bgColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                  fgColor: Theme.of(context).colorScheme.onSurface,
+                                  onTap: () => _openExtrasDialog(
+                                    match: match,
+                                    innings: currentInn,
+                                    snap: snap,
+                                    batTeam: batTeam,
+                                    bowlTeam: bowlTeam,
+                                    extraType: ExtraType.legBye,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: _PadButton(
-                              label: 'LB',
-                              height: 54,
-                              bgColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                              fgColor: Theme.of(context).colorScheme.onSurface,
-                              onTap: () => _openExtrasDialog(
-                                match: match,
-                                innings: currentInn,
-                                snap: snap,
-                                batTeam: batTeam,
-                                bowlTeam: bowlTeam,
-                                extraType: ExtraType.legBye,
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: _PadButton(
+                                  label: 'OUT',
+                                  subLabel: 'WICKET',
+                                  height: 54,
+                                  bgColor: CricColors.wicketRed,
+                                  fgColor: Colors.white,
+                                  onTap: () => _openWicketSheet(
+                                    match: match,
+                                    innings: currentInn,
+                                    snap: snap,
+                                    batTeam: batTeam,
+                                    bowlTeam: bowlTeam,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: _PadButton(
-                              label: 'WICKET',
-                              height: 54,
-                              bgColor: CricColors.wicketRed,
-                              fgColor: Colors.white,
-                              onTap: () => _openWicketSheet(
-                                match: match,
-                                innings: currentInn,
-                                snap: snap,
-                                batTeam: batTeam,
-                                bowlTeam: bowlTeam,
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: _PadButton(
+                                  label: 'UNDO',
+                                  height: 54,
+                                  bgColor: const Color(0xFF334155),
+                                  fgColor: Colors.white,
+                                  onTap: () {
+                                    HapticFeedback.mediumImpact();
+                                    ref.read(appDataProvider.notifier).undoLastBall(currentInn.id);
+                                  },
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: _PadButton(
-                              label: 'UNDO',
-                              height: 54,
-                              bgColor: CricColors.darkBorder,
-                              fgColor: Colors.white,
-                              onTap: () {
-                                HapticFeedback.mediumImpact();
-                                ref.read(appDataProvider.notifier).undoLastBall(currentInn.id);
-                              },
-                            ),
-                          ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+              ],
+            ),
+          ),
+
+          // Live Bat/Ball, FOUR, BOOM SIX Rocket & WICKET Stumps Animation Layer!
+          if (_celebrationType != null)
+            Positioned.fill(
+              child: CricketCelebrationOverlay(
+                key: ValueKey(_celebrationKey),
+                type: _celebrationType!,
+                subtitle: _celebrationSubtitle,
+                onDone: () {
+                  if (mounted) {
+                    setState(() => _celebrationType = null);
+                  }
+                },
               ),
-          ],
-        ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OverStatBox extends StatelessWidget {
+  const _OverStatBox({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            value,
+            style: AppTheme.tabular.copyWith(
+              color: color,
+              fontSize: 20,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w800,
+              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1246,19 +1592,20 @@ class _CreasePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
           color: isStriker
               ? CricColors.pitchGreen.withValues(alpha: 0.14)
               : Colors.transparent,
           border: Border.all(
             color: isStriker
-                ? CricColors.pitchGreen.withValues(alpha: 0.5)
-                : Theme.of(context).colorScheme.outline.withValues(alpha: 0.4),
+                ? CricColors.pitchGreen
+                : Theme.of(context).colorScheme.outline,
+            width: isStriker ? 1.5 : 1,
           ),
         ),
         child: Row(
@@ -1268,7 +1615,7 @@ class _CreasePill extends StatelessWidget {
                 isStriker ? '$name*' : name,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontWeight: isStriker ? FontWeight.w800 : FontWeight.w600,
+                  fontWeight: isStriker ? FontWeight.w900 : FontWeight.w600,
                   fontSize: 13,
                 ),
               ),
@@ -1276,9 +1623,9 @@ class _CreasePill extends StatelessWidget {
             Text(
               '$runs($balls)',
               style: AppTheme.tabular.copyWith(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w900,
                 fontSize: 13,
-                color: isStriker ? CricColors.pitchGreen : null,
+                color: isStriker ? CricColors.pitchGreenDark : null,
               ),
             ),
           ],
@@ -1309,6 +1656,8 @@ class _PadButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: bgColor,
+      elevation: 1,
+      shadowColor: Colors.black26,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -1322,7 +1671,7 @@ class _PadButton extends StatelessWidget {
                 label,
                 style: TextStyle(
                   color: fgColor,
-                  fontSize: label.length > 3 ? 13 : 20,
+                  fontSize: label.length > 3 ? 13 : 21,
                   fontWeight: FontWeight.w900,
                 ),
               ),
@@ -1330,8 +1679,8 @@ class _PadButton extends StatelessWidget {
                 Text(
                   subLabel!,
                   style: TextStyle(
-                    color: fgColor.withValues(alpha: 0.8),
-                    fontSize: 9,
+                    color: fgColor.withValues(alpha: 0.88),
+                    fontSize: 8.5,
                     fontWeight: FontWeight.w800,
                   ),
                 ),

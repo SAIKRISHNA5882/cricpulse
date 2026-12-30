@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/app_config.dart';
-import '../../core/theme/app_theme.dart';
 import '../providers/app_providers.dart';
 
 class SyncStatusBadge extends ConsumerWidget {
@@ -20,17 +19,17 @@ class SyncStatusBadge extends ConsumerWidget {
     final String label;
 
     if (offline) {
-      color = CricColors.amberBoundary;
+      color = const Color(0xFFFDE047);
       icon = Icons.cloud_off_rounded;
-      label = pendingCount > 0 ? 'Offline · $pendingCount' : 'Offline Mode';
+      label = pendingCount > 0 ? 'Offline · $pendingCount' : 'Offline';
     } else if (pendingCount > 0) {
-      color = CricColors.electricSky;
+      color = Colors.white;
       icon = Icons.sync_rounded;
-      label = '$pendingCount pending';
+      label = 'Saving $pendingCount';
     } else {
-      color = CricColors.pitchGreen;
-      icon = Icons.cloud_done_rounded;
-      label = AppConfig.isSupabaseActive ? 'Supabase Live' : 'Local Synced';
+      color = const Color(0xFF86EFAC);
+      icon = Icons.check_circle_rounded;
+      label = AppConfig.isSupabaseActive ? 'Live Synced' : 'Saved';
     }
 
     return InkWell(
@@ -43,17 +42,17 @@ class SyncStatusBadge extends ConsumerWidget {
         } else {
           messenger.showSnackBar(SnackBar(
             content: Text(res.syncedCount > 0
-                ? 'Synced ${res.syncedCount} queued ball events.'
-                : 'All events are up to date.'),
+                ? 'Synced ${res.syncedCount} balls online.'
+                : 'All scores are saved!'),
           ));
         }
       },
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10, vertical: 5),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.14),
+          color: Colors.white.withValues(alpha: 0.16),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color.withValues(alpha: 0.4)),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -63,7 +62,7 @@ class SyncStatusBadge extends ConsumerWidget {
               const SizedBox(width: 6),
               Text(
                 label,
-                style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700),
+                style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w800),
               ),
             ],
           ],

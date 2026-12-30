@@ -68,7 +68,8 @@ void main() {
       ),
     );
 
-    await tester.pumpAndSettle(const Duration(seconds: 2));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('CricPulse'), findsWidgets);
     expect(find.text('Quick Match'), findsWidgets);

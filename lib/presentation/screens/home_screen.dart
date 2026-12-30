@@ -261,13 +261,19 @@ class _HeroActionBanner extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         gradient: const LinearGradient(
-          colors: [Color(0xFF0F2942), Color(0xFF0B3B2D)],
+          colors: [CricColors.royalBlueDark, CricColors.royalBlue, Color(0xFF0284C7)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        border: Border.all(color: CricColors.pitchGreen.withValues(alpha: 0.35)),
+        boxShadow: [
+          BoxShadow(
+            color: CricColors.royalBlue.withValues(alpha: 0.25),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -279,28 +285,28 @@ class _HeroActionBanner extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Offline-First Scoring & Live Broadcast Portal',
+                      'Score Cricket Live — Simple & Fast! 🏏',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                     SizedBox(height: 6),
                     Text(
-                      'Event-sourced ball-by-ball engine · Zero-cost Supabase sync · OBS Live Ticker',
-                      style: TextStyle(color: Colors.white70, fontSize: 13),
+                      'Create your own teams, set overs, auto-track every ball, and share live scores with friends.',
+                      style: TextStyle(color: Colors.white, fontSize: 13.5),
                     ),
                   ],
                 ),
               ),
               IconButton.filledTonal(
-                tooltip: offline ? 'Go Online' : 'Simulate Offline Scoring',
+                tooltip: offline ? 'Go Online' : 'Offline Mode',
                 onPressed: () =>
                     ref.read(appDataProvider.notifier).toggleOfflineSimulation(),
                 icon: Icon(
                   offline ? Icons.wifi_off_rounded : Icons.wifi_rounded,
-                  color: offline ? CricColors.amberBoundary : CricColors.pitchGreen,
+                  color: offline ? CricColors.saffron : CricColors.pitchGreen,
                 ),
               ),
             ],
@@ -311,23 +317,31 @@ class _HeroActionBanner extends ConsumerWidget {
             runSpacing: 10,
             children: [
               FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: CricColors.saffron,
+                  foregroundColor: Colors.white,
+                ),
                 onPressed: () => context.push('/quick-match'),
-                icon: const Icon(Icons.flash_on_rounded, size: 18),
+                icon: const Icon(Icons.sports_cricket_rounded, size: 18),
                 label: const Text('Quick Match'),
               ),
-              FilledButton.tonalIcon(
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: CricColors.pitchGreen,
+                  foregroundColor: Colors.white,
+                ),
                 onPressed: () => context.push('/tournament/new'),
                 icon: const Icon(Icons.emoji_events_rounded, size: 18),
-                label: const Text('Tournament Wizard'),
+                label: const Text('New Tournament'),
               ),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Colors.white,
-                  side: const BorderSide(color: Colors.white30),
+                  side: const BorderSide(color: Colors.white54),
                 ),
                 onPressed: () => context.push('/auth'),
                 icon: const Icon(Icons.person_rounded, size: 18),
-                label: const Text('Scorer Login / Guest'),
+                label: const Text('Account'),
               ),
             ],
           ),

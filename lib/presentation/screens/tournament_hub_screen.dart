@@ -113,9 +113,9 @@ class TournamentHubScreen extends ConsumerWidget {
             ),
             const TabBar(
               tabs: [
-                Tab(text: 'Standings & NRR'),
-                Tab(text: 'Fixtures & Bracket'),
-                Tab(text: 'Caps & MVP'),
+                Tab(text: 'Points Table'),
+                Tab(text: 'Matches'),
+                Tab(text: 'Top Players'),
               ],
             ),
             Expanded(

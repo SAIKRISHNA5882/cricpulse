@@ -22,7 +22,7 @@ class AppConfig {
 
   static const String publicWebBaseUrl = String.fromEnvironment(
     'PUBLIC_WEB_URL',
-    defaultValue: 'https://cricpulse.app',
+    defaultValue: 'https://cricpulse-852215792127.asia-southeast1.run.app',
   );
 
   static bool get hasSupabaseCredentials =>

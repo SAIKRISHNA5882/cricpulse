@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../core/theme/app_theme.dart';
 import '../providers/app_providers.dart';
+import '../widgets/cricket_animations.dart';
 import 'sync_status_badge.dart';
 
 /// Responsive shell adapting smoothly between desktop/tablet web & mobile.
@@ -51,23 +51,17 @@ class AppShell extends ConsumerWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [CricColors.pitchGreen, CricColors.electricSky],
-                  ),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(Icons.sports_cricket_rounded, size: 18, color: Colors.white),
-              ),
+              const AnimatedCricketEmblem(size: 32),
               const SizedBox(width: 10),
               Flexible(
                 child: Text(
                   title,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 18,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ],
@@ -76,16 +70,19 @@ class AppShell extends ConsumerWidget {
         actions: [
           if (isWide) ...[
             TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
               onPressed: () => context.go('/'),
-              icon: const Icon(Icons.live_tv_rounded, size: 16),
-              label: const Text('Match Center'),
+              icon: const Icon(Icons.home_rounded, size: 16),
+              label: const Text('Home'),
             ),
             TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
               onPressed: () => context.go('/quick-match'),
-              icon: const Icon(Icons.flash_on_rounded, size: 16),
+              icon: const Icon(Icons.sports_cricket_rounded, size: 16),
               label: const Text('Quick Match'),
             ),
             TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
               onPressed: () => context.go('/tournament/new'),
               icon: const Icon(Icons.emoji_events_rounded, size: 16),
               label: const Text('New Tournament'),
@@ -94,9 +91,10 @@ class AppShell extends ConsumerWidget {
           const SizedBox(width: 6),
           SyncStatusBadge(compact: !isWide),
           IconButton(
-            tooltip: themeMode == ThemeMode.dark ? 'Daylight Outdoor Mode' : 'Stadium Dark Mode',
+            tooltip: themeMode == ThemeMode.dark ? 'Day Mode' : 'Night Mode',
             icon: Icon(
               themeMode == ThemeMode.dark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+              color: Colors.white,
             ),
             onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
           ),
@@ -104,6 +102,7 @@ class AppShell extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
                 onPressed: () => context.push('/auth'),
                 icon: const Icon(Icons.person_outline_rounded, size: 16),
                 label: Text(auth.displayName),

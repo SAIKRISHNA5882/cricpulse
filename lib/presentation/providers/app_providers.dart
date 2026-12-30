@@ -69,7 +69,7 @@ final pendingSyncCountProvider = StreamProvider<int>((ref) {
 
 class ThemeModeNotifier extends Notifier<ThemeMode> {
   @override
-  ThemeMode build() => ThemeMode.dark;
+  ThemeMode build() => ThemeMode.light;
 
   void toggle() {
     state = state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
@@ -440,6 +440,114 @@ class AppDataNotifier extends Notifier<AppDataState> {
       matches: [...fixtures, ...state.matches],
     );
     return tournament;
+  }
+
+  Future<Tournament> createCustomTournament({
+    required String name,
+    required String venue,
+    required TournamentFormat format,
+    required MatchRulesConfig rules,
+    required List<Team> customTeams,
+    required List<CricketMatch> customFixtures,
+  }) async {
+    final tournamentId = customFixtures.isNotEmpty &&
+            customFixtures.first.tournamentId != null
+        ? customFixtures.first.tournamentId!
+        : _uuid.v4();
+
+    final groupMap = format == TournamentFormat.groupKnockout
+        ? FixtureGenerator.assignGroups(customTeams)
+        : <String, String>{};
+
+    final tournament = Tournament(
+      id: tournamentId,
+      name: name.trim(),
+      venue: venue.trim().isEmpty ? 'Local Cricket Ground' : venue.trim(),
+      format: format,
+      rulesConfig: rules,
+      startDate: DateTime.now(),
+      status: TournamentStatus.live,
+      teamIds: customTeams.map((t) => t.id).toList(),
+      teamGroups: groupMap,
+      shareCode: tournamentId.substring(0, 6).toUpperCase(),
+    );
+
+    final updatedTeams = [...state.teams];
+    for (final team in customTeams) {
+      await _repo.saveTeam(team);
+      final idx = updatedTeams.indexWhere((t) => t.id == team.id);
+      if (idx >= 0) {
+        updatedTeams[idx] = team;
+      } else {
+        updatedTeams.add(team);
+      }
+    }
+
+    await _repo.saveTournament(tournament);
+    for (final m in customFixtures) {
+      await _repo.saveMatch(m);
+    }
+
+    state = state.copyWith(
+      teams: updatedTeams,
+      tournaments: [tournament, ...state.tournaments],
+      matches: [...customFixtures, ...state.matches],
+    );
+    return tournament;
+  }
+
+  Future<void> startMatchWithToss({
+    required String matchId,
+    required String tossWinnerId,
+    required TossDecision tossDecision,
+    String? openingStrikerId,
+    String? openingNonStrikerId,
+    String? openingBowlerId,
+  }) async {
+    final match = state.matchById(matchId);
+    if (match == null) return;
+    final teamA = state.teamById(match.teamAId);
+    final teamB = state.teamById(match.teamBId);
+    if (teamA == null || teamB == null) return;
+
+    final batTeam = (tossWinnerId == teamA.id && tossDecision == TossDecision.bat) ||
+            (tossWinnerId == teamB.id && tossDecision == TossDecision.bowl)
+        ? teamA
+        : teamB;
+    final bowlTeam = batTeam.id == teamA.id ? teamB : teamA;
+
+    final updatedMatch = match.copyWith(
+      tossWinnerId: tossWinnerId,
+      tossDecision: tossDecision,
+      status: MatchStatus.live,
+    );
+    await _repo.saveMatch(updatedMatch);
+
+    final existing = state.inningsForMatch(matchId);
+    final updatedInnings = [...state.innings];
+    if (existing.isEmpty) {
+      final inn1 = InningsRecord(
+        id: _uuid.v4(),
+        matchId: matchId,
+        inningsNumber: 1,
+        battingTeamId: batTeam.id,
+        bowlingTeamId: bowlTeam.id,
+        maxBalls: match.rulesConfig.maxBallsPerInnings,
+        openingStrikerId: openingStrikerId ??
+            (batTeam.players.isNotEmpty ? batTeam.players[0].id : null),
+        openingNonStrikerId: openingNonStrikerId ??
+            (batTeam.players.length > 1 ? batTeam.players[1].id : null),
+        openingBowlerId: openingBowlerId ??
+            (bowlTeam.players.isNotEmpty ? bowlTeam.players.first.id : null),
+      );
+      await _repo.saveInnings(inn1);
+      updatedInnings.add(inn1);
+    }
+
+    state = state.copyWith(
+      matches: state.matches.map((m) => m.id == matchId ? updatedMatch : m).toList(),
+      innings: updatedInnings,
+    );
   }
 
   Future<void> startInningsIfMissing(String matchId) async {
