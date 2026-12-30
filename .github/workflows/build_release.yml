@@ -45,7 +45,7 @@ jobs:
           path: build/web
 
   build-android:
-    name: Build Android App Bundle (.aab)
+    name: Build Android APK & App Bundle (.aab)
     needs: verify
     runs-on: ubuntu-latest
     steps:
@@ -53,7 +53,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -61,10 +61,19 @@ jobs:
       - run: flutter pub get
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: >
+          flutter build apk --release
+          --dart-define=USE_MOCK_BACKEND=${{ vars.USE_MOCK_BACKEND || 'true' }}
+          --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
+          --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+      - run: >
           flutter build appbundle --release
           --dart-define=USE_MOCK_BACKEND=${{ vars.USE_MOCK_BACKEND || 'true' }}
           --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
           --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cricpulse-android-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
       - uses: actions/upload-artifact@v4
         with:
           name: cricpulse-android-aab
