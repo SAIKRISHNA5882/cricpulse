@@ -1,7 +1,11 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
@@ -85,61 +89,274 @@ class AuthStateData extends Equatable {
     required this.isGuest,
     required this.displayName,
     this.email,
+    this.initialized = true,
   });
 
   final bool isAuthenticated;
   final bool isGuest;
   final String displayName;
   final String? email;
+  final bool initialized;
+
+  /// True when the user must sign in with Email & Password before creating
+  /// matches, creating tournaments, or scoring live.
+  bool get requiresLogin => !isAuthenticated || isGuest;
 
   @override
-  List<Object?> get props => [isAuthenticated, isGuest, displayName, email];
+  List<Object?> get props =>
+      [isAuthenticated, isGuest, displayName, email, initialized];
 }
 
 class AuthNotifier extends Notifier<AuthStateData> {
-  @override
-  AuthStateData build() => const AuthStateData(
-        isAuthenticated: true,
-        isGuest: true,
-        displayName: 'Guest Scorer',
-      );
+  static const _sessionKey = 'cricpulse_auth_session_v1';
+  static const _accountsKey = 'cricpulse_local_accounts_v1';
 
-  Future<void> signInGuest(String name) async {
-    state = AuthStateData(
-      isAuthenticated: true,
-      isGuest: true,
-      displayName: name.trim().isEmpty ? 'Guest Scorer' : name.trim(),
+  @override
+  AuthStateData build() {
+    _restoreSession();
+    return const AuthStateData(
+      isAuthenticated: false,
+      isGuest: false,
+      displayName: 'Sign In',
+      initialized: false,
     );
   }
 
-  Future<String?> signInWithEmail(String email, String password) async {
+  String _hashPassword(String password, String salt) {
+    final bytes = utf8.encode('$salt::$password');
+    return sha256.convert(bytes).toString();
+  }
+
+  bool _isValidEmail(String email) =>
+      RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim());
+
+  Future<void> _restoreSession() async {
+    try {
+      if (AppConfig.isSupabaseActive) {
+        final user = Supabase.instance.client.auth.currentUser;
+        if (user != null && user.email != null) {
+          final metaName = user.userMetadata?['full_name'] as String?;
+          state = AuthStateData(
+            isAuthenticated: true,
+            isGuest: false,
+            displayName: (metaName != null && metaName.trim().isNotEmpty)
+                ? metaName.trim()
+                : user.email!.split('@').first,
+            email: user.email,
+            initialized: true,
+          );
+          return;
+        }
+      } else {
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString(_sessionKey);
+        if (raw != null && raw.isNotEmpty) {
+          final map = jsonDecode(raw) as Map<String, dynamic>;
+          final email = map['email'] as String?;
+          final name = map['name'] as String?;
+          if (email != null && email.isNotEmpty) {
+            state = AuthStateData(
+              isAuthenticated: true,
+              isGuest: false,
+              displayName: (name != null && name.trim().isNotEmpty)
+                  ? name.trim()
+                  : email.split('@').first,
+              email: email,
+              initialized: true,
+            );
+            return;
+          }
+        }
+      }
+    } catch (_) {
+      // Fall through to signed-out state
+    }
+    state = const AuthStateData(
+      isAuthenticated: false,
+      isGuest: false,
+      displayName: 'Sign In',
+      initialized: true,
+    );
+  }
+
+  Future<void> _saveSession({
+    required String email,
+    required String name,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _sessionKey,
+        jsonEncode({'email': email, 'name': name}),
+      );
+    } catch (_) {
+      // Non-fatal
+    }
+  }
+
+  Future<Map<String, dynamic>> _readLocalAccounts() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_accountsKey);
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      return Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> _writeLocalAccounts(Map<String, dynamic> accounts) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_accountsKey, jsonEncode(accounts));
+  }
+
+  /// Creates a new Email & Password account and signs in immediately.
+  Future<String?> signUpWithEmail({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    final cleanName = name.trim();
+    final cleanEmail = email.trim().toLowerCase();
+
+    if (cleanName.length < 2) {
+      return 'Please enter your full name.';
+    }
+    if (!_isValidEmail(cleanEmail)) {
+      return 'Please enter a valid email address.';
+    }
+    if (password.length < 6) {
+      return 'Password must be at least 6 characters.';
+    }
+
     if (AppConfig.isSupabaseActive) {
       try {
-        await Supabase.instance.client.auth.signInWithPassword(
-          email: email,
+        final res = await Supabase.instance.client.auth.signUp(
+          email: cleanEmail,
           password: password,
+          data: {'full_name': cleanName},
         );
+        if (res.session == null) {
+          return 'Account created! Please check your email to confirm, then sign in.';
+        }
       } catch (e) {
         return e.toString();
       }
+    } else {
+      final accounts = await _readLocalAccounts();
+      if (accounts.containsKey(cleanEmail)) {
+        return 'An account with this email already exists. Please sign in instead.';
+      }
+      final salt = _uuid.v4();
+      accounts[cleanEmail] = {
+        'name': cleanName,
+        'salt': salt,
+        'password_hash': _hashPassword(password, salt),
+      };
+      await _writeLocalAccounts(accounts);
+      await _saveSession(email: cleanEmail, name: cleanName);
     }
+
     state = AuthStateData(
       isAuthenticated: true,
       isGuest: false,
-      displayName: email.split('@').first,
-      email: email,
+      displayName: cleanName,
+      email: cleanEmail,
+      initialized: true,
     );
     return null;
+  }
+
+  /// Signs in an existing user using Email & Password.
+  Future<String?> signInWithEmail(String email, String password) async {
+    final cleanEmail = email.trim().toLowerCase();
+    if (!_isValidEmail(cleanEmail)) {
+      return 'Please enter a valid email address.';
+    }
+    if (password.length < 6) {
+      return 'Password must be at least 6 characters.';
+    }
+
+    String resolvedName = cleanEmail.split('@').first;
+
+    if (AppConfig.isSupabaseActive) {
+      try {
+        final res = await Supabase.instance.client.auth.signInWithPassword(
+          email: cleanEmail,
+          password: password,
+        );
+        final metaName = res.user?.userMetadata?['full_name'] as String?;
+        if (metaName != null && metaName.trim().isNotEmpty) {
+          resolvedName = metaName.trim();
+        }
+      } catch (e) {
+        return e.toString();
+      }
+    } else {
+      final accounts = await _readLocalAccounts();
+      final record = accounts[cleanEmail];
+      if (record is! Map) {
+        return 'No account found for this email. Tap "Create Account" to register first.';
+      }
+      final salt = record['salt'] as String? ?? '';
+      final storedHash = record['password_hash'] as String? ?? '';
+      if (_hashPassword(password, salt) != storedHash) {
+        return 'Incorrect password. Please try again.';
+      }
+      final savedName = record['name'] as String?;
+      if (savedName != null && savedName.trim().isNotEmpty) {
+        resolvedName = savedName.trim();
+      }
+      await _saveSession(email: cleanEmail, name: resolvedName);
+    }
+
+    state = AuthStateData(
+      isAuthenticated: true,
+      isGuest: false,
+      displayName: resolvedName,
+      email: cleanEmail,
+      initialized: true,
+    );
+    return null;
+  }
+
+  /// Updates the active signed-in display name without logging out.
+  Future<void> updateDisplayName(String name) async {
+    final clean = name.trim();
+    if (clean.isEmpty || !state.isAuthenticated) return;
+    state = AuthStateData(
+      isAuthenticated: state.isAuthenticated,
+      isGuest: state.isGuest,
+      displayName: clean,
+      email: state.email,
+      initialized: true,
+    );
+    if (!AppConfig.isSupabaseActive && state.email != null) {
+      await _saveSession(email: state.email!, name: clean);
+      final accounts = await _readLocalAccounts();
+      final existing = accounts[state.email!];
+      if (existing is Map) {
+        accounts[state.email!] = {...existing, 'name': clean};
+        await _writeLocalAccounts(accounts);
+      }
+    }
   }
 
   Future<void> signOut() async {
     if (AppConfig.isSupabaseActive) {
       await Supabase.instance.client.auth.signOut();
     }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_sessionKey);
+    } catch (_) {
+      // Non-fatal
+    }
     state = const AuthStateData(
       isAuthenticated: false,
       isGuest: false,
-      displayName: 'Viewer',
+      displayName: 'Sign In',
+      initialized: true,
     );
   }
 }

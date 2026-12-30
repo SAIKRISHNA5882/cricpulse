@@ -147,11 +147,27 @@ class AppShell extends ConsumerWidget {
                       },
                     ),
                     _DrawerItem(
-                      icon: Icons.login_rounded,
-                      label: 'Sign In / Switch Account',
-                      onTap: () {
+                      icon: auth.requiresLogin
+                          ? Icons.login_rounded
+                          : Icons.logout_rounded,
+                      label: auth.requiresLogin
+                          ? 'Sign In (Required to Score)'
+                          : 'Sign Out (${auth.displayName})',
+                      subtitle: auth.requiresLogin
+                          ? 'Email & Password required for new matches'
+                          : auth.email,
+                      onTap: () async {
                         Navigator.pop(context);
-                        context.push('/auth');
+                        if (auth.requiresLogin) {
+                          context.push('/auth');
+                        } else {
+                          await ref.read(authProvider.notifier).signOut();
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Signed out safely.')),
+                            );
+                          }
+                        }
                       },
                     ),
                     const Padding(

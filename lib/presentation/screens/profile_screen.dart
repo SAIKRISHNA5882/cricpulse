@@ -419,7 +419,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           if (cleanName.isNotEmpty) {
                             await ref
                                 .read(authProvider.notifier)
-                                .signInGuest(cleanName);
+                                .updateDisplayName(cleanName);
                           }
                           if (mounted) {
                             setState(() => _editing = false);

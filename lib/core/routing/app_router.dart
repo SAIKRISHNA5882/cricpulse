@@ -12,6 +12,7 @@ import '../../presentation/screens/rules_guide_screen.dart';
 import '../../presentation/screens/scorer_console_screen.dart';
 import '../../presentation/screens/tournament_hub_screen.dart';
 import '../../presentation/screens/tournament_wizard_screen.dart';
+import '../../presentation/widgets/require_auth_gate.dart';
 
 final appRouter = GoRouter(
   initialLocation: '/',
@@ -24,7 +25,9 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/auth',
       name: 'auth',
-      builder: (context, state) => const AuthScreen(),
+      builder: (context, state) => AuthScreen(
+        redirectTo: state.uri.queryParameters['next'],
+      ),
     ),
     GoRoute(
       path: '/profile',
@@ -44,19 +47,35 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/quick-match',
       name: 'quick-match',
-      builder: (context, state) => const QuickMatchScreen(),
+      builder: (context, state) => const RequireAuthGate(
+        redirectTo: '/quick-match',
+        reasonMessage:
+            'Login Required: Please sign in with your Email & Password to create a new match.',
+        child: QuickMatchScreen(),
+      ),
     ),
     GoRoute(
       path: '/tournament/new',
       name: 'tournament-new',
-      builder: (context, state) => const TournamentWizardScreen(),
+      builder: (context, state) => const RequireAuthGate(
+        redirectTo: '/tournament/new',
+        reasonMessage:
+            'Login Required: Please sign in with your Email & Password to create a new tournament.',
+        child: TournamentWizardScreen(),
+      ),
     ),
     GoRoute(
       path: '/score/:matchId',
       name: 'score',
-      builder: (context, state) => ScorerConsoleScreen(
-        matchId: state.pathParameters['matchId']!,
-      ),
+      builder: (context, state) {
+        final matchId = state.pathParameters['matchId']!;
+        return RequireAuthGate(
+          redirectTo: '/score/$matchId',
+          reasonMessage:
+              'Login Required: Please sign in with your Email & Password to score this match live.',
+          child: ScorerConsoleScreen(matchId: matchId),
+        );
+      },
     ),
     GoRoute(
       path: '/match/:matchId',
