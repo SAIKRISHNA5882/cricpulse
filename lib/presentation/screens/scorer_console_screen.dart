@@ -626,69 +626,211 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
     int extraRuns = extraType == ExtraType.wide ? match.rulesConfig.wideRuns : 1;
     int batRuns = 0;
     bool footNb = true;
+    WicketType extraWicket = WicketType.none;
+    String dismissedId = snap.strikerId ?? batTeam.players.first.id;
+    String? fielderId =
+        bowlTeam.players.isNotEmpty ? bowlTeam.players.first.id : null;
+
+    final isFreeHit = snap.isFreeHitActive;
+    final ruleHint = switch (extraType) {
+      ExtraType.noBall => isFreeHit
+          ? '⚡ Free Hit STAYS ON! +1 No-Ball, re-bowl this ball, and the NEXT ball is STILL a Free Hit. Only Run Out is allowed.'
+          : '⚡ Next ball is a FREE HIT! +1 No-Ball, re-bowl this ball. Bowled, Caught, LBW & Stumped are NOT OUT — only Run Out counts.',
+      ExtraType.wide => isFreeHit
+          ? '⚡ Free Hit STAYS ON! Because this is a Wide, re-bowl this ball and the NEXT ball is STILL a Free Hit. Only Run Out counts (Stumped is NOT OUT).'
+          : '+1 Wide run, re-bowl this ball. Stumped & Run Out are allowed (Bowled, Caught & LBW are NOT OUT).',
+      ExtraType.bye || ExtraType.legBye => isFreeHit
+          ? 'Legal ball — Free Hit ENDS after this ball.'
+          : 'Legal ball — counts toward the over.',
+      _ => '',
+    };
+
+    final allowedExtraWickets = <WicketType>[
+      WicketType.none,
+      WicketType.runOut,
+      if (extraType == ExtraType.wide && !isFreeHit) WicketType.stumped,
+    ];
 
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
+      isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setM) => SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  switch (extraType) {
-                    ExtraType.wide => 'Wide Ball',
-                    ExtraType.noBall => 'No-Ball (Free Hit!)',
-                    ExtraType.bye => 'Byes',
-                    ExtraType.legBye => 'Leg Byes',
-                    _ => 'Extras',
-                  },
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 12),
-                Text(extraType == ExtraType.wide
-                    ? 'Total wide runs (1 wide + extra runs):'
-                    : extraType == ExtraType.noBall
-                        ? 'Runs hit by bat (+1 No-Ball auto added):'
-                        : 'How many runs?'),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final v in extraType == ExtraType.noBall
-                        ? [0, 1, 2, 3, 4, 6]
-                        : [1, 2, 3, 4, 5])
-                      ChoiceChip(
-                        label: Text('$v'),
-                        selected: (extraType == ExtraType.noBall ? batRuns : extraRuns) == v,
-                        onSelected: (_) => setM(() {
-                          if (extraType == ExtraType.noBall) {
-                            batRuns = v;
-                          } else {
-                            extraRuns = v;
-                          }
-                        }),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: const Text('Add Ball'),
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 20,
+              bottom: MediaQuery.viewInsetsOf(ctx).bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    switch (extraType) {
+                      ExtraType.wide =>
+                        isFreeHit ? 'Wide Ball (Free Hit Stays ON!)' : 'Wide Ball',
+                      ExtraType.noBall =>
+                        isFreeHit ? 'No-Ball (Free Hit Stays ON!)' : 'No-Ball (Next Ball Free Hit!)',
+                      ExtraType.bye => 'Byes',
+                      ExtraType.legBye => 'Leg Byes',
+                      _ => 'Extras',
+                    },
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
                   ),
-                ),
-              ],
+                  if (ruleHint.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: (extraType == ExtraType.noBall || isFreeHit)
+                            ? const Color(0xFFFFF7ED)
+                            : const Color(0xFFEFF6FF),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: (extraType == ExtraType.noBall || isFreeHit)
+                              ? const Color(0xFFFDBA74)
+                              : const Color(0xFFBFDBFE),
+                        ),
+                      ),
+                      child: Text(
+                        ruleHint,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: (extraType == ExtraType.noBall || isFreeHit)
+                              ? const Color(0xFFC2410C)
+                              : const Color(0xFF1D4ED8),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Text(extraType == ExtraType.wide
+                      ? 'Total wide runs (1 wide + extra runs):'
+                      : extraType == ExtraType.noBall
+                          ? 'Runs hit by bat (+1 No-Ball auto added):'
+                          : 'How many runs?'),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final v in extraType == ExtraType.noBall
+                          ? [0, 1, 2, 3, 4, 6]
+                          : [1, 2, 3, 4, 5])
+                        ChoiceChip(
+                          label: Text('$v'),
+                          selected: (extraType == ExtraType.noBall ? batRuns : extraRuns) == v,
+                          onSelected: (_) => setM(() {
+                            if (extraType == ExtraType.noBall) {
+                              batRuns = v;
+                            } else {
+                              extraRuns = v;
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
+                  if (extraType == ExtraType.wide || extraType == ExtraType.noBall) ...[
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Wicket on this delivery? (optional)',
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      children: allowedExtraWickets
+                          .map((w) => ChoiceChip(
+                                label: Text(w == WicketType.none ? 'No Wicket' : w.displayLabel),
+                                selected: extraWicket == w,
+                                onSelected: (_) => setM(() => extraWicket = w),
+                              ))
+                          .toList(),
+                    ),
+                    if (extraWicket != WicketType.none) ...[
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<String>(
+                        key: ValueKey('ex-out-$dismissedId'),
+                        initialValue: dismissedId,
+                        decoration: const InputDecoration(labelText: 'Who got Out?'),
+                        items: [
+                          if (snap.strikerId != null)
+                            DropdownMenuItem(
+                              value: snap.strikerId,
+                              child: Text(
+                                '${batTeam.players.firstWhere((p) => p.id == snap.strikerId, orElse: () => batTeam.players.first).fullName} (Batting)',
+                              ),
+                            ),
+                          if (extraWicket == WicketType.runOut && snap.nonStrikerId != null)
+                            DropdownMenuItem(
+                              value: snap.nonStrikerId,
+                              child: Text(
+                                '${batTeam.players.firstWhere((p) => p.id == snap.nonStrikerId, orElse: () => batTeam.players.first).fullName} (Runner)',
+                              ),
+                            ),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) setM(() => dismissedId = v);
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<String>(
+                        key: ValueKey('ex-fld-$fielderId'),
+                        initialValue: fielderId,
+                        decoration: InputDecoration(
+                          labelText: extraWicket == WicketType.stumped
+                              ? 'Wicket-keeper'
+                              : 'Fielder (Run Out)',
+                        ),
+                        items: bowlTeam.players
+                            .map((p) => DropdownMenuItem(value: p.id, child: Text(p.fullName)))
+                            .toList(),
+                        onChanged: (v) => setM(() => fielderId = v),
+                      ),
+                    ],
+                  ],
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: FilledButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: const Text('Add Ball'),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
 
-    if (confirmed == true) {
+    if (confirmed == true && mounted) {
+      String? nextBatterId;
+      final remainingWkts =
+          match.rulesConfig.maxWicketsPerInnings - (snap.wickets + 1);
+      if (extraWicket.isDismissal && remainingWkts > 0) {
+        final alreadyOut = {...snap.dismissedIds, dismissedId};
+        final candidates = batTeam.players
+            .where((p) =>
+                !alreadyOut.contains(p.id) &&
+                p.id != snap.strikerId &&
+                p.id != snap.nonStrikerId)
+            .toList();
+        if (candidates.isNotEmpty) {
+          nextBatterId = await _showNextBatsmanPopup(
+            batTeam: batTeam,
+            availableBatters: candidates,
+          );
+          if (!mounted) return;
+        }
+      }
+
       await _submitDelivery(
         match: match,
         innings: innings,
@@ -697,7 +839,12 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
         bowlTeam: bowlTeam,
         runsOffBat: extraType == ExtraType.noBall ? batRuns : 0,
         extraType: extraType,
-        extraRuns: extraType == ExtraType.noBall ? match.rulesConfig.noBallRuns : extraRuns,
+        extraRuns:
+            extraType == ExtraType.noBall ? match.rulesConfig.noBallRuns : extraRuns,
+        wicketType: extraWicket,
+        dismissedId: extraWicket != WicketType.none ? dismissedId : null,
+        fielderId: extraWicket != WicketType.none ? fielderId : null,
+        newBatterId: nextBatterId,
         isNoBallFoot: footNb,
       );
     }
@@ -745,14 +892,36 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                     children: [
                       const Icon(Icons.bolt_rounded, color: CricColors.wicketRed),
                       const SizedBox(width: 8),
-                      Text(
-                        snap.isFreeHitActive
-                            ? 'Wicket (FREE HIT — Run Out only)'
-                            : 'How was the Batsman Out?',
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                      Expanded(
+                        child: Text(
+                          snap.isFreeHitActive
+                              ? 'Wicket (FREE HIT — Run Out only)'
+                              : 'How was the Batsman Out?',
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                        ),
                       ),
                     ],
                   ),
+                  if (snap.isFreeHitActive) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF7ED),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFFDBA74)),
+                      ),
+                      child: const Text(
+                        'FREE HIT RULE: Bowled, Caught, LBW, Stumped & Hit Wicket are NOT OUT. Only Run Out counts! (After a legal Free Hit ball, Free Hit ends.)',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFFC2410C),
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
@@ -1297,6 +1466,8 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                   await _openSignOffDialog(match);
                 case 'overlay':
                   context.push('/overlay/${match.id}');
+                case 'rules':
+                  context.push('/rules');
               }
             },
             itemBuilder: (ctx) => [
@@ -1313,6 +1484,10 @@ class _ScorerConsoleScreenState extends ConsumerState<ScorerConsoleScreen> {
                 const PopupMenuItem(value: 'start2', child: Text('Start 2nd Innings')),
               if (match.status == MatchStatus.tied)
                 const PopupMenuItem(value: 'superover', child: Text('Play Super Over')),
+              const PopupMenuItem(
+                value: 'rules',
+                child: Text('No-Ball, Wide & Free Hit Rules'),
+              ),
               const PopupMenuItem(value: 'overlay', child: Text('TV / YouTube Live Ticker')),
               if (!match.isLocked)
                 const PopupMenuItem(value: 'lock', child: Text('Finish & Lock Match')),

@@ -42,6 +42,23 @@ extension WicketTypeX on WicketType {
         _ => false,
       };
 
+  /// ICC Law 21.18: On a No-Ball, batters cannot be Bowled, Caught, LBW,
+  /// Stumped, or Hit Wicket — only Run Out, Hit Ball Twice, or Obstructing Field.
+  bool get allowedOnNoBall => allowedOnFreeHit;
+
+  /// ICC Law 22.7: On a Wide (non-Free-Hit), batters can be Stumped, Run Out,
+  /// Hit Wicket, or Obstructing Field — never Bowled, Caught, LBW, or 1-Pitch Catch.
+  bool get allowedOnWide => switch (this) {
+        WicketType.runOut ||
+        WicketType.stumped ||
+        WicketType.hitWicket ||
+        WicketType.obstructingField ||
+        WicketType.retiredHurt ||
+        WicketType.retiredOut =>
+          true,
+        _ => false,
+      };
+
   String get displayLabel => switch (this) {
         WicketType.none => 'Not Out',
         WicketType.bowled => 'Bowled',

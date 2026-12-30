@@ -326,14 +326,21 @@ class ScorecardProjector {
 
       currentOverEvents.add(e);
 
-      // Process wickets (respecting free-hit protections)
+      // Process wickets (respecting ICC Free Hit, No-Ball, and Wide protections)
       final deliveryWasFreeHit = isFreeHitActive || e.isFreeHit;
-      final effectiveWicket = (e.wicketType != WicketType.none &&
-              (!deliveryWasFreeHit || e.wicketType.allowedOnFreeHit))
-          ? e.wicketType
-          : WicketType.none;
+      final isWicketAllowed = switch (e.wicketType) {
+        WicketType.none => false,
+        _ when deliveryWasFreeHit => e.wicketType.allowedOnFreeHit,
+        _ when e.extraType == ExtraType.noBall => e.wicketType.allowedOnNoBall,
+        _ when e.extraType == ExtraType.wide => e.wicketType.allowedOnWide,
+        _ => true,
+      };
+      final effectiveWicket = isWicketAllowed ? e.wicketType : WicketType.none;
 
-      // Update free-hit state for the NEXT delivery
+      // Update free-hit state for the NEXT delivery:
+      // • Qualifying No-Ball -> turns Free Hit ON
+      // • Wide or another No-Ball during Free Hit -> Free Hit CARRIES OVER
+      // • Legal delivery (including Run Out / Bye / Leg-Bye on a Free Hit) -> ends Free Hit
       if (e.extraType == ExtraType.noBall) {
         final qualifies = switch (rules.freeHitRule) {
           FreeHitRule.allNoBalls => true,
@@ -343,8 +350,8 @@ class ScorecardProjector {
         if (qualifies) {
           isFreeHitActive = true;
         }
-      } else if (e.extraType == ExtraType.wide) {
-        // Free hit carries over across wides
+      } else if (e.extraType == ExtraType.wide || e.extraType == ExtraType.penalty) {
+        // Free hit strictly carries over across wides & penalties
       } else if (countsAsLegal) {
         isFreeHitActive = false;
       }

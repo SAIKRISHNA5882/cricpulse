@@ -1,11 +1,14 @@
 import 'package:go_router/go_router.dart';
 
+import '../../presentation/screens/about_screen.dart';
 import '../../presentation/screens/auth_screen.dart';
 import '../../presentation/screens/home_screen.dart';
 import '../../presentation/screens/match_center_screen.dart';
 import '../../presentation/screens/obs_overlay_screen.dart';
 import '../../presentation/screens/player_stats_screen.dart';
+import '../../presentation/screens/profile_screen.dart';
 import '../../presentation/screens/quick_match_screen.dart';
+import '../../presentation/screens/rules_guide_screen.dart';
 import '../../presentation/screens/scorer_console_screen.dart';
 import '../../presentation/screens/tournament_hub_screen.dart';
 import '../../presentation/screens/tournament_wizard_screen.dart';
@@ -22,6 +25,21 @@ final appRouter = GoRouter(
       path: '/auth',
       name: 'auth',
       builder: (context, state) => const AuthScreen(),
+    ),
+    GoRoute(
+      path: '/profile',
+      name: 'profile',
+      builder: (context, state) => const ProfileScreen(),
+    ),
+    GoRoute(
+      path: '/about',
+      name: 'about',
+      builder: (context, state) => const AboutScreen(),
+    ),
+    GoRoute(
+      path: '/rules',
+      name: 'rules',
+      builder: (context, state) => const RulesGuideScreen(),
     ),
     GoRoute(
       path: '/quick-match',
