@@ -1,6 +1,7 @@
 {
-  "name": "CricPulse — Umbra × Kimi × Ascend Design DNA",
-  "version": "2.0.0",
+  "name": "CricPulse — Umbra Obsidian & Scarlet Design DNA",
+  "version": "2.1.0",
+  "lockedPalette": "umbra",
   "sources": [
     "https://uberdesigner.ai/t/umbra",
     "https://www.getlayers.ai/layer/kimi",

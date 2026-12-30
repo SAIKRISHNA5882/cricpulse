@@ -66,17 +66,17 @@ class ObsOverlayScreen extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xF00B1120), Color(0xF00E2940)],
+                colors: [Color(0xF5070404), Color(0xF51A0D0B)],
               ),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: snap?.isFreeHitActive == true
-                    ? CricColors.freeHitViolet
-                    : CricColors.pitchGreen,
+                    ? CricColors.coral
+                    : CricColors.scarlet,
                 width: 2,
               ),
               boxShadow: const [
-                BoxShadow(color: Colors.black54, blurRadius: 18, offset: Offset(0, 6)),
+                BoxShadow(color: Colors.black87, blurRadius: 20, offset: Offset(0, 6)),
               ],
             ),
             child: Wrap(
@@ -92,13 +92,13 @@ class ObsOverlayScreen extends ConsumerWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: CricColors.pitchGreen,
+                        color: CricColors.scarlet,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
                         '${batTeam?.shortName ?? 'BAT'} v ${bowlTeam?.shortName ?? 'BWL'}',
                         style: const TextStyle(
-                          color: Color(0xFF042F1E),
+                          color: CricColors.ivory,
                           fontWeight: FontWeight.w900,
                           fontSize: 13,
                         ),

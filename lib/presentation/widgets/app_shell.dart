@@ -28,7 +28,6 @@ class AppShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final width = MediaQuery.sizeOf(context).width;
     final isWide = width >= 860;
-    final themeMode = ref.watch(themeModeProvider);
     final auth = ref.watch(authProvider);
 
     return Scaffold(
@@ -104,16 +103,6 @@ class AppShell extends ConsumerWidget {
           ],
           const SizedBox(width: 6),
           SyncStatusBadge(compact: !isWide),
-          IconButton(
-            tooltip: themeMode == ThemeMode.dark
-                ? 'Switch to Ascend Mint Palette'
-                : 'Switch to Umbra Scarlet Palette',
-            icon: Icon(
-              Icons.palette_outlined,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
-          ),
           if (isWide)
             Padding(
               padding: const EdgeInsets.only(right: 12),
